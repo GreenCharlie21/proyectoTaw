@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: libreria-config
+data:
+  PORT: "3000"
+  DB_HOST: "postgres-service"
+  DB_PORT: "5432"
+  DB_USERNAME: "postgres"
+  DB_NAME: "libreria_db"
+  DB_SSL: "false"
+  JWT_EXPIRES_IN: "8h"
+  GEMINI_MODEL: "gemini-3.5-flash-lite"
+  FRONTEND_URL: "http://localhost:30080"

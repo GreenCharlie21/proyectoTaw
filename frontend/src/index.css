@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+/* === MODO OSCURO GLOBAL (LIBRERÍA LIDER) === */
+.dark-theme {
+  color-scheme: dark;
+}
+
+/* Fondo abstracto exterior y figuras SVG */
+.dark-theme .bg-\[\#F5F8FC\] {
+  background-color: #070d19 !important;
+}
+.dark-theme .bg-\[\#F5F8FC\] svg [fill="#DBEAFE"] {
+  fill: #13223b;
+}
+.dark-theme .bg-\[\#F5F8FC\] svg [fill="#BFDBFE"] {
+  fill: #1e3a5f;
+}
+.dark-theme .bg-\[\#F5F8FC\] svg [fill="#EFF6FF"] {
+  fill: #0f172a;
+}
+
+/* Contenedores, tarjetas y superficies */
+.dark-theme .bg-white\/95 {
+  background-color: rgba(15, 23, 42, 0.94) !important;
+}
+.dark-theme .bg-white {
+  background-color: #131c31 !important;
+}
+.dark-theme .bg-slate-50,
+.dark-theme .bg-slate-50\/50 {
+  background-color: #0b1220 !important;
+}
+.dark-theme .bg-slate-100 {
+  background-color: #1e293b !important;
+}
+.dark-theme .bg-slate-200 {
+  background-color: #334155 !important;
+}
+.dark-theme .bg-\[\#0F172A\] {
+  background-color: #080e1a !important;
+  border-color: #1e293b !important;
+}
+.dark-theme .bg-\[\#EFF6FF\] {
+  background-color: rgba(37, 99, 235, 0.18) !important;
+}
+.dark-theme .bg-\[\#DBEAFE\],
+.dark-theme .bg-\[\#DBEAFE\]\/60 {
+  background-color: rgba(37, 99, 235, 0.22) !important;
+}
+
+/* Textos */
+.dark-theme .text-\[\#0F172A\] {
+  color: #f1f5f9 !important;
+}
+.dark-theme .text-slate-700 {
+  color: #e2e8f0 !important;
+}
+.dark-theme .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+.dark-theme .text-slate-500 {
+  color: #94a3b8 !important;
+}
+.dark-theme .text-\[\#1D4ED8\] {
+  color: #93c5fd !important;
+}
+
+/* Bordes */
+.dark-theme .border-slate-200,
+.dark-theme .border-slate-200\/90,
+.dark-theme .border-slate-200\/80,
+.dark-theme .border-slate-200\/70,
+.dark-theme .border-slate-300,
+.dark-theme .border-slate-100 {
+  border-color: #1e293b !important;
+}
+
+/* Alertas y etiquetas de estado */
+.dark-theme .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+}
+.dark-theme .text-emerald-700,
+.dark-theme .text-emerald-800 {
+  color: #34d399 !important;
+}
+.dark-theme .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.3) !important;
+}
+
+.dark-theme .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+}
+.dark-theme .text-red-600,
+.dark-theme .text-red-700 {
+  color: #f87171 !important;
+}
+.dark-theme .border-red-200 {
+  border-color: rgba(239, 68, 68, 0.3) !important;
+}
+
+.dark-theme .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+}
+.dark-theme .text-amber-700 {
+  color: #fbbf24 !important;
+}
+.dark-theme .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.3) !important;
+}
+
+.dark-theme .bg-blue-50 {
+  background-color: rgba(37, 99, 235, 0.2) !important;
+}
+.dark-theme .text-blue-800 {
+  color: #93c5fd !important;
+}
+.dark-theme .border-blue-200,
+.dark-theme .border-\[\#BFDBFE\],
+.dark-theme .border-\[\#93C5FD\] {
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+/* Estados hover e inputs */
+.dark-theme .hover\:bg-slate-50:hover,
+.dark-theme .hover\:bg-slate-100:hover {
+  background-color: #1e293b !important;
+}
+.dark-theme .hover\:bg-slate-200:hover {
+  background-color: #334155 !important;
+}
+.dark-theme .hover\:bg-\[\#2563EB\]:hover {
+  background-color: #2563eb !important;
+}
+.dark-theme .hover\:text-white:hover {
+  color: #ffffff !important;
+}
+.dark-theme .hover\:text-\[\#0F172A\]:hover {
+  color: #f8fafc !important;
+}
+.dark-theme select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+.dark-theme input::placeholder {
+  color: #64748b;
+}

@@ -1,0 +1,236 @@
+import { FileText, BarChart3, History } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+import { Bar } from 'react-chartjs-2';
+import type { Product, Sale, User } from '../types';
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+
+interface ReportsPageProps {
+  user: User;
+  products: Product[];
+  sales: Sale[];
+}
+
+export default function ReportsPage({ user, products, sales }: ReportsPageProps) {
+  const activeProducts = products.filter((p) => p.deletedAt === null);
+
+  const handleExportPDF = () => {
+    const doc = new jsPDF();
+
+    doc.setFontSize(16);
+    doc.text('Librería Lider - Reporte Oficial', 14, 18);
+    doc.setFontSize(11);
+    doc.text('Reporte de Ventas e Inventario', 14, 25);
+    doc.setFontSize(9);
+    doc.text(
+      `Emitido por: ${user.nombre} (${user.email}) | Fecha: ${new Date().toLocaleString()}`,
+      14,
+      31
+    );
+
+    autoTable(doc, {
+      startY: 38,
+      head: [['Ticket', 'Material', 'Cant.', 'P. Unitario', 'Total (Bs)', 'Pago', 'Vendedor', 'Fecha']],
+      body: sales.map((s) => [
+        s.ticketId,
+        s.productoNombre,
+        Number(s.cantidad),
+        `${s.precioUnitario.toFixed(2)} Bs`,
+        `${s.total.toFixed(2)} Bs`,
+        s.metodoPago,
+        s.vendedor,
+        s.fecha,
+      ]),
+      headStyles: { fillColor: [37, 99, 235] },
+    });
+
+    const totalRecaudado = sales.reduce((acc, s) => acc + s.total, 0);
+    const totalEfectivo = sales
+      .filter((s) => s.metodoPago === 'Efectivo')
+      .reduce((acc, s) => acc + s.total, 0);
+    const totalQR = sales
+      .filter((s) => s.metodoPago === 'QR')
+      .reduce((acc, s) => acc + s.total, 0);
+
+    const finalY =
+      (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY || 50;
+
+    doc.setFontSize(10);
+    doc.text(
+      `Total Recaudado: ${totalRecaudado.toFixed(2)} Bs  |  Efectivo: ${totalEfectivo.toFixed(2)} Bs  |  QR: ${totalQR.toFixed(2)} Bs`,
+      14,
+      finalY + 10
+    );
+
+    autoTable(doc, {
+      startY: finalY + 16,
+      head: [['Código', 'Material', 'Categoría', 'Precio Unitario', 'Stock Actual']],
+      body: activeProducts.map((p) => [
+        p.codigo,
+        p.nombre,
+        p.categoria,
+        `${p.precio.toFixed(2)} Bs`,
+        `${p.stock} uds.`,
+      ]),
+      headStyles: { fillColor: [15, 23, 42] },
+    });
+
+    doc.save('Reporte_Libreria_Lider.pdf');
+  };
+
+  const chartLabels = activeProducts.map((p) => p.nombre);
+  const salesByProduct = activeProducts.map((p) =>
+    sales.filter((s) => s.productoId === p.id).reduce((sum, s) => sum + s.total, 0)
+  );
+  const stockByProduct = activeProducts.map((p) => p.stock);
+
+  const chartData = {
+    labels: chartLabels,
+    datasets: [
+      {
+        label: 'Ingresos por Ventas (Bs)',
+        data: salesByProduct,
+        backgroundColor: '#2563EB',
+        borderRadius: 6,
+      },
+      {
+        label: 'Stock Disponible (Unidades)',
+        data: stockByProduct,
+        backgroundColor: '#0F172A',
+        borderRadius: 6,
+      },
+    ],
+  };
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#334155', font: { size: 11 } } },
+      title: { display: false },
+    },
+    scales: {
+      x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { display: false } },
+      y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#e2e8f0' } },
+    },
+  };
+
+  const totalIngresos = sales.reduce((acc, s) => acc + s.total, 0);
+  const totalUnidadesVendidas = sales.reduce((acc, s) => acc + Number(s.cantidad), 0);
+
+  return (
+    <div className="space-y-4">
+      {/* Cabecera Compacta + Métricas + Botón PDF */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-xs">
+        <div>
+          <h2 className="text-xl font-extrabold text-[#0F172A]">Reportes</h2>
+          <p className="text-xs text-slate-500">
+            Consulta el gráfico estadístico, revisa el historial general de ventas y descarga el reporte en PDF.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Ingresos Totales</p>
+            <p className="text-base font-black text-[#2563EB]">{totalIngresos.toFixed(2)} Bs</p>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Unidades Vendidas</p>
+            <p className="text-base font-black text-[#0F172A]">{totalUnidadesVendidas} uds.</p>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Catálogo Activo</p>
+            <p className="text-base font-black text-[#0F172A]">{activeProducts.length} materiales</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportPDF}
+            className="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#2563EB] text-white px-4 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition shadow-md"
+          >
+            <FileText className="w-4 h-4" />
+            Descargar PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Gráfico Estadístico + Historial de Ventas */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        <div className="xl:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between shadow-xs">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2 mb-3">
+            <BarChart3 className="w-4 h-4 text-[#2563EB]" />
+            Gráfico Estadístico
+          </h3>
+          <div className="h-[310px] w-full">
+            <Bar data={chartData} options={chartOptions} />
+          </div>
+        </div>
+
+        <div className="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col shadow-xs">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2">
+              <History className="w-4 h-4 text-[#2563EB]" />
+              Historial de Ventas
+            </h3>
+            <span className="text-xs text-slate-500">
+              Total registros: <strong className="text-[#0F172A]">{sales.length}</strong>
+            </span>
+          </div>
+
+          <div className="overflow-x-auto h-[310px] overflow-y-auto pr-1">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="sticky top-0 bg-white">
+                <tr className="border-b border-slate-200 text-slate-400 text-[11px]">
+                  <th className="p-2">Ticket</th>
+                  <th className="p-2">Material</th>
+                  <th className="p-2">Cant.</th>
+                  <th className="p-2">P. Unitario</th>
+                  <th className="p-2">Total</th>
+                  <th className="p-2">Pago</th>
+                  <th className="p-2">Vendedor</th>
+                  <th className="p-2">Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sales.map((s) => (
+                  <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="p-2 font-mono font-bold text-[#2563EB]">{s.ticketId}</td>
+                    <td className="p-2 font-semibold text-[#0F172A]">{s.productoNombre}</td>
+                    <td className="p-2 text-slate-600">{s.cantidad} uds.</td>
+                    <td className="p-2 text-slate-600">{s.precioUnitario.toFixed(2)} Bs</td>
+                    <td className="p-2 font-bold text-[#0F172A]">{s.total.toFixed(2)} Bs</td>
+                    <td className="p-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          s.metodoPago === 'QR'
+                            ? 'bg-[#EFF6FF] text-[#2563EB]'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {s.metodoPago}
+                      </span>
+                    </td>
+                    <td className="p-2 text-slate-500">{s.vendedor}</td>
+                    <td className="p-2 text-slate-400">{s.fecha}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
