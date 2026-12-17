@@ -324,6 +324,7 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
     <div className="space-y-4">
       {/* Cabecera Compacta + Métricas + Botón Vista Previa PDF */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-xs">
+        {/* Título fuera de la tarjeta (igual que Inventario) */}
         <div>
           <h2 className="text-xl font-extrabold text-[#0F172A]">Reportes y Estadísticas</h2>
           <p className="text-xs text-slate-500">
@@ -331,26 +332,29 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
-            <p className="text-[10px] text-slate-400 uppercase font-bold">Ingresos Totales</p>
-            <p className="text-base font-black text-[#2563EB]">{totalIngresos.toFixed(2)} Bs</p>
-          </div>
+        {/* Tarjeta solo para indicadores y botón Vista Previa PDF */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+              <p className="text-[10px] text-slate-400 uppercase font-bold">Ingresos Totales</p>
+              <p className="text-base font-black text-[#2563EB]">{totalIngresos.toFixed(2)} Bs</p>
+            </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
-            <p className="text-[10px] text-slate-400 uppercase font-bold">Unidades Vendidas</p>
-            <p className="text-base font-black text-[#0F172A]">{totalUnidadesVendidas} uds.</p>
-          </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+              <p className="text-[10px] text-slate-400 uppercase font-bold">Unidades Vendidas</p>
+              <p className="text-base font-black text-[#0F172A]">{totalUnidadesVendidas} uds.</p>
+            </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
-            <p className="text-[10px] text-slate-400 uppercase font-bold">Catálogo Activo</p>
-            <p className="text-base font-black text-[#0F172A]">{activeProducts.length} materiales</p>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+              <p className="text-[10px] text-slate-400 uppercase font-bold">Catálogo Activo</p>
+              <p className="text-base font-black text-[#0F172A]">{activeProducts.length} materiales</p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={handlePreviewPDF}
-            className="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#2563EB] text-white px-4 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition shadow-md"
+            className="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#2563EB] text-white px-5 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition shadow-md shrink-0"
           >
             <Eye className="w-4 h-4" />
             Vista Previa PDF
