@@ -5,6 +5,7 @@ import {
   User as UserIcon,
   UserPlus,
   Trash2,
+  RotateCcw,
   AlertCircle,
   CheckCircle2,
   Moon,
@@ -22,6 +23,8 @@ import SuppliersPage from './pages/SuppliersPage';
 import ReportsPage from './pages/ReportsPage';
 import { api, clearToken, getToken } from './services/api';
 import type { User, Role, AccessLog, Product, Sale, Client, Supplier } from './types';
+
+type ManagedUser = User & { deletedAt?: string | null };
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -42,7 +45,8 @@ export default function App() {
     }
   }, [darkMode]);
 
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [showDeletedUsers, setShowDeletedUsers] = useState<boolean>(false);
   const [newNombre, setNewNombre] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -80,7 +84,7 @@ export default function App() {
     verifySession();
   }, []);
 
-  // Carga todos los datos reales desde PostgreSQL al iniciar sesión
+  // Carga los datos del sistema al iniciar sesión
   useEffect(() => {
     if (!user) return;
 
@@ -100,7 +104,7 @@ export default function App() {
 
         if (user.role === 'admin') {
           const [usersData, logsData] = await Promise.all([
-            api.getUsers(false),
+            api.getUsers(true),
             api.getLogs(),
           ]);
           setUsers(usersData);
@@ -112,14 +116,14 @@ export default function App() {
           );
         }
       } catch (err) {
-        console.error('Error cargando datos del servidor:', err);
+        console.error('Error cargando datos:', err);
       }
     };
 
     loadData();
   }, [user]);
 
-  // Actualiza los logs en vivo cada vez que el admin entra a la pestaña Logs
+  // Actualiza los logs en vivo cada vez que el administrador entra a la pestaña Logs
   useEffect(() => {
     if (user?.role === 'admin' && activeTab === 'logs') {
       api
@@ -178,9 +182,10 @@ export default function App() {
         role: newRole,
       });
 
-      setUsers((prev) => [...prev, created]);
+      const updatedUsers = await api.getUsers(true);
+      setUsers(updatedUsers);
       setUserSuccess(
-        `Usuario "${created.nombre}" guardado en PostgreSQL (contraseña encriptada nivel ${created.passwordStrength}).`,
+        `Usuario "${created.nombre}" registrado correctamente (seguridad: ${created.passwordStrength}).`,
       );
       setNewNombre('');
       setNewEmail('');
@@ -196,10 +201,24 @@ export default function App() {
     setUserSuccess('');
     try {
       await api.deleteUser(id);
-      setUsers((prev) => prev.filter((item) => item.id !== id));
-      setUserSuccess('Usuario dado de baja lógicamente en PostgreSQL.');
+      const updatedUsers = await api.getUsers(true);
+      setUsers(updatedUsers);
+      setUserSuccess('Usuario dado de baja.');
     } catch (err) {
-      setUserError(err instanceof Error ? err.message : 'Error al eliminar usuario.');
+      setUserError(err instanceof Error ? err.message : 'No se pudo dar de baja al usuario.');
+    }
+  };
+
+  const handleRestoreUser = async (id: number) => {
+    setUserError('');
+    setUserSuccess('');
+    try {
+      await api.restoreUser(id);
+      const updatedUsers = await api.getUsers(true);
+      setUsers(updatedUsers);
+      setUserSuccess('Usuario restaurado correctamente.');
+    } catch (err) {
+      setUserError(err instanceof Error ? err.message : 'No se pudo restaurar al usuario.');
     }
   };
 
@@ -237,18 +256,17 @@ export default function App() {
   }
 
   const pwdStrength = evaluatePasswordStrength(newPassword);
+  const filteredUsers = users.filter((u) =>
+    showDeletedUsers ? Boolean(u.deletedAt) : !u.deletedAt,
+  );
+  const deletedUsersCount = users.filter((u) => Boolean(u.deletedAt)).length;
 
   return (
     <div className="min-h-screen relative p-1 sm:p-3 flex items-center justify-center">
       <LuxuryBlueBackground />
 
       <div className="relative z-10 bg-white/95 backdrop-blur-md text-[#0F172A] w-full max-w-[1680px] sm:rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.10)] border border-slate-200/90 flex flex-col lg:flex-row overflow-hidden">
-        
-        <Navbar
-          user={user}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-        />
+        <Navbar user={user} activeTab={activeTab} setActiveTab={setActiveTab} />
 
         <div className="flex-1 p-4 md:p-5 flex flex-col justify-between">
           <div>
@@ -332,27 +350,15 @@ export default function App() {
             )}
 
             {activeTab === 'inventario' && (
-              <InventoryPage
-                user={user}
-                products={products}
-                setProducts={setProducts}
-              />
+              <InventoryPage user={user} products={products} setProducts={setProducts} />
             )}
 
             {activeTab === 'clientes' && (
-              <ClientsPage
-                user={user}
-                clients={clients}
-                setClients={setClients}
-              />
+              <ClientsPage user={user} clients={clients} setClients={setClients} />
             )}
 
             {activeTab === 'proveedores' && (
-              <SuppliersPage
-                user={user}
-                suppliers={suppliers}
-                setSuppliers={setSuppliers}
-              />
+              <SuppliersPage user={user} suppliers={suppliers} setSuppliers={setSuppliers} />
             )}
 
             {activeTab === 'reportes' && (
@@ -409,7 +415,7 @@ export default function App() {
                           type="email"
                           value={newEmail}
                           onChange={(e) => setNewEmail(e.target.value)}
-                          placeholder="carlos@libreria.com"
+                          placeholder="carlos@gmail.com"
                           className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2 text-xs"
                         />
                       </div>
@@ -444,7 +450,9 @@ export default function App() {
                               <span className="font-bold text-[#0F172A]">{pwdStrength.label}</span>
                             </div>
                             <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                              <div className={`h-full transition-all ${pwdStrength.color} ${pwdStrength.width}`} />
+                              <div
+                                className={`h-full transition-all ${pwdStrength.color} ${pwdStrength.width}`}
+                              />
                             </div>
                           </div>
                         )}
@@ -459,9 +467,25 @@ export default function App() {
                   </div>
 
                   <div className="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] mb-4">
-                      Personal Registrado
-                    </h3>
+                    <div className="flex items-center justify-between gap-3 mb-4">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A]">
+                        {showDeletedUsers ? 'Usuarios Dados de Baja' : 'Personal Registrado'}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setShowDeletedUsers((prev) => !prev)}
+                        className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold transition ${
+                          showDeletedUsers
+                            ? 'bg-[#EFF6FF] text-[#2563EB] border border-[#93C5FD]'
+                            : 'bg-slate-100 text-[#0F172A] hover:bg-slate-200'
+                        }`}
+                      >
+                        {showDeletedUsers
+                          ? 'Ver Activos'
+                          : `Ver Papelera${deletedUsersCount > 0 ? ` (${deletedUsersCount})` : ''}`}
+                      </button>
+                    </div>
+
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
@@ -473,34 +497,55 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody>
-                          {users.map((u) => (
-                            <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50">
-                              <td className="p-2.5 font-semibold text-[#0F172A]">{u.nombre}</td>
-                              <td className="p-2.5 text-slate-600">{u.email}</td>
-                              <td className="p-2.5">
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                    u.role === 'admin'
-                                      ? 'bg-[#EFF6FF] text-[#2563EB]'
-                                      : 'bg-slate-100 text-slate-600'
-                                  }`}
-                                >
-                                  {u.role}
-                                </span>
-                              </td>
-                              <td className="p-2.5 text-right">
-                                {u.email.toLowerCase() !== user.email.toLowerCase() && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteUser(u.id)}
-                                    className="p-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
+                          {filteredUsers.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="p-6 text-center text-slate-400">
+                                {showDeletedUsers
+                                  ? 'No hay usuarios dados de baja.'
+                                  : 'No hay usuarios registrados.'}
                               </td>
                             </tr>
-                          ))}
+                          ) : (
+                            filteredUsers.map((u) => (
+                              <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50">
+                                <td className="p-2.5 font-semibold text-[#0F172A]">{u.nombre}</td>
+                                <td className="p-2.5 text-slate-600">{u.email}</td>
+                                <td className="p-2.5">
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                      u.role === 'admin'
+                                        ? 'bg-[#EFF6FF] text-[#2563EB]'
+                                        : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {u.role}
+                                  </span>
+                                </td>
+                                <td className="p-2.5 text-right">
+                                  {!u.deletedAt ? (
+                                    u.email.toLowerCase() !== user.email.toLowerCase() && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteUser(u.id)}
+                                        className="p-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100"
+                                        title="Dar de baja"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRestoreUser(u.id)}
+                                      className="inline-flex items-center gap-1 px-3 py-1 bg-[#0F172A] hover:bg-[#2563EB] text-white text-[11px] font-bold rounded-lg transition"
+                                    >
+                                      <RotateCcw className="w-3 h-3" /> Restaurar
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            ))
+                          )}
                         </tbody>
                       </table>
                     </div>
