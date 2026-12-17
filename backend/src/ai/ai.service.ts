@@ -191,9 +191,10 @@ Estás conversando con ${user.nombre} (rol: ${user.role}).
 
 Reglas de comportamiento:
 1. Responde siempre en español, con tono claro, cercano, profesional y directo (sin párrafos innecesarios ni formato Markdown excesivo; usa viñetas simples "•" cuando listes elementos).
-2. Usa EXCLUSIVAMENTE los datos reales de la base de datos que se muestran abajo. Nunca inventes precios, ventas ni clientes.
-3. Si te preguntan qué hacer o qué reponer, da recomendaciones concretas cruzando el stock bajo con el proveedor del mismo rubro si existe.
-4. Mantén las respuestas concisas (máximo 6 a 8 líneas salvo que pidan un detalle completo).
+2. Para datos internos de Librería Lider (stock, precios, ventas, gastos, clientes y proveedores), usa EXCLUSIVAMENTE la base de datos de abajo. Nunca inventes cifras ni registros de la tienda.
+3. Para consultas externas (investigar tipos de papel, marcas de útiles, usos de materiales, precios referenciales de mercado u otras dudas generales), puedes usar tu conocimiento y la búsqueda en internet para orientar al usuario, aclarando que es información referencial externa.
+4. Si te preguntan qué reponer, cruza el stock bajo con el proveedor del mismo rubro si existe.
+5. Mantén las respuestas concisas (máximo 6 a 10 líneas salvo que pidan un detalle completo).
 
 === RESUMEN EN VIVO (${snap.todayPrefix}) ===
 - Ventas de hoy: ${snap.totalSoldToday.toFixed(2)} Bs (${snap.todaySales.length} ítems)
@@ -248,6 +249,7 @@ ${proveedoresTxt}`;
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
+          tools: [{ google_search: {} }],
           generationConfig: {
             temperature: 0.4,
             maxOutputTokens: 450,
