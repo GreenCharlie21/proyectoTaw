@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import {
   Search,
   LogOut,
@@ -30,6 +30,8 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const mainRef = useRef<HTMLElement>(null);
+
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     return localStorage.getItem('libreria-theme') === 'dark';
   });
@@ -44,6 +46,11 @@ export default function App() {
       localStorage.setItem('libreria-theme', 'light');
     }
   }, [darkMode]);
+
+  // Vuelve al inicio del panel cada vez que cambias de sección
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [activeTab]);
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [showDeletedUsers, setShowDeletedUsers] = useState<boolean>(false);
@@ -262,72 +269,74 @@ export default function App() {
   const deletedUsersCount = users.filter((u) => Boolean(u.deletedAt)).length;
 
   return (
-    <div className="min-h-screen relative p-1 sm:p-3 flex items-center justify-center">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden relative p-1 sm:p-3 flex items-center justify-center">
       <LuxuryBlueBackground />
 
-      <div className="relative z-10 bg-white/95 backdrop-blur-md text-[#0F172A] w-full max-w-[1680px] sm:rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.10)] border border-slate-200/90 flex flex-col lg:flex-row overflow-hidden">
+      {/* Contenedor principal con altura fija uniforme en escritorio */}
+      <div className="relative z-10 bg-white/95 backdrop-blur-md text-[#0F172A] w-full max-w-[1680px] min-h-[calc(100vh-0.5rem)] sm:min-h-[calc(100vh-1.5rem)] lg:h-[calc(100vh-1.5rem)] sm:rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.10)] border border-slate-200/90 flex flex-col lg:flex-row overflow-hidden">
         <Navbar user={user} activeTab={activeTab} setActiveTab={setActiveTab} />
 
-        <div className="flex-1 p-4 md:p-5 flex flex-col justify-between">
-          <div>
-            {/* Cabecera Fija en Todas las Páginas */}
-            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-200/80">
-              <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-slate-400 absolute left-4 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Buscar reportes, ventas o materiales..."
-                  className="w-full bg-white border border-slate-200 rounded-full pl-10 pr-4 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+          {/* Cabecera fija en la parte superior */}
+          <header className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 md:px-5 pt-4 md:pt-5 pb-4 border-b border-slate-200/80">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-4 top-2.5" />
+              <input
+                type="text"
+                placeholder="Buscar reportes, ventas o materiales..."
+                className="w-full bg-white border border-slate-200 rounded-full pl-10 pr-4 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
 
-              {/* Botón Modo Oscuro + Bloque de Usuario */}
-              <div className="flex items-center justify-between sm:justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDarkMode((prev) => !prev)}
-                  className="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-[#0F172A] hover:border-[#2563EB] transition shadow-xs"
-                  title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-                >
-                  {darkMode ? (
-                    <>
-                      <Sun className="w-4 h-4 text-amber-400" />
-                      <span className="hidden md:inline">Modo Claro</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-4 h-4 text-[#2563EB]" />
-                      <span className="hidden md:inline">Modo Oscuro</span>
-                    </>
-                  )}
-                </button>
+            {/* Botón Modo Oscuro + Bloque de Usuario */}
+            <div className="flex items-center justify-between sm:justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setDarkMode((prev) => !prev)}
+                className="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-[#0F172A] hover:border-[#2563EB] transition shadow-xs"
+                title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              >
+                {darkMode ? (
+                  <>
+                    <Sun className="w-4 h-4 text-amber-400" />
+                    <span className="hidden md:inline">Modo Claro</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4 text-[#2563EB]" />
+                    <span className="hidden md:inline">Modo Oscuro</span>
+                  </>
+                )}
+              </button>
 
-                <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2 flex items-center gap-4 shadow-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#0F172A] text-[#93C5FD] flex items-center justify-center font-bold">
-                      <UserIcon className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-[#0F172A] leading-tight">{user.nombre}</p>
-                      <p className="text-[10px] text-[#2563EB] uppercase font-extrabold">
-                        {user.role}
-                      </p>
-                    </div>
+              <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2 flex items-center gap-4 shadow-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-[#0F172A] text-[#93C5FD] flex items-center justify-center font-bold">
+                    <UserIcon className="w-4 h-4" />
                   </div>
-
-                  <div className="border-l border-slate-200 pl-4">
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="flex items-center gap-1 text-[11px] text-red-600 hover:text-red-700 font-bold transition"
-                    >
-                      <LogOut className="w-3.5 h-3.5" /> Salir
-                    </button>
+                  <div>
+                    <p className="text-xs font-bold text-[#0F172A] leading-tight">{user.nombre}</p>
+                    <p className="text-[10px] text-[#2563EB] uppercase font-extrabold">
+                      {user.role}
+                    </p>
                   </div>
                 </div>
-              </div>
-            </header>
 
+                <div className="border-l border-slate-200 pl-4">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex items-center gap-1 text-[11px] text-red-600 hover:text-red-700 font-bold transition"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Salir
+                  </button>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* Contenido interno con scroll independiente (la altura del marco nunca cambia) */}
+          <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 md:p-5">
             {activeTab === 'dashboard' && (
               <DashboardPage
                 user={user}
@@ -596,7 +605,7 @@ export default function App() {
                 </div>
               </div>
             )}
-          </div>
+          </main>
         </div>
       </div>
 
