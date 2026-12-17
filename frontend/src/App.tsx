@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import {
   Search,
   LogOut,
@@ -15,9 +15,6 @@ import {
   Shield,
   UserX,
   Lock,
-  Activity,
-  Check,
-  X,
 } from 'lucide-react';
 import Navbar from './components/Navbar';
 import AiAssistant from './components/AiAssistant';
@@ -38,6 +35,8 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const mainRef = useRef<HTMLElement>(null);
+
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     return localStorage.getItem('libreria-theme') === 'dark';
   });
@@ -52,6 +51,11 @@ export default function App() {
       localStorage.setItem('libreria-theme', 'light');
     }
   }, [darkMode]);
+
+  // Vuelve al inicio del panel cada vez que cambias de sección
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [activeTab]);
 
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [showDeletedUsers, setShowDeletedUsers] = useState<boolean>(false);
@@ -93,7 +97,7 @@ export default function App() {
     verifySession();
   }, []);
 
-  // Carga los datos reales del servidor al iniciar sesión
+  // Carga los datos del sistema al iniciar sesión
   useEffect(() => {
     if (!user) return;
 
@@ -125,16 +129,16 @@ export default function App() {
           );
         }
       } catch (err) {
-        console.error('Error cargando datos del servidor:', err);
+        console.error('Error cargando datos:', err);
       }
     };
 
     loadData();
   }, [user]);
 
-  // Actualiza los logs cada vez que el admin entra a Logs o Usuarios
+  // Actualiza los logs en vivo cada vez que el administrador entra a la pestaña Logs
   useEffect(() => {
-    if (user?.role === 'admin' && (activeTab === 'logs' || activeTab === 'usuarios')) {
+    if (user?.role === 'admin' && activeTab === 'logs') {
       api
         .getLogs()
         .then((logsData) => {
@@ -282,72 +286,74 @@ export default function App() {
   });
 
   return (
-    <div className="min-h-screen relative p-1 sm:p-3 flex items-center justify-center">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden relative p-1 sm:p-3 flex items-center justify-center">
       <LuxuryBlueBackground />
 
-      <div className="relative z-10 bg-white/95 backdrop-blur-md text-[#0F172A] w-full max-w-[1680px] sm:rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.10)] border border-slate-200/90 flex flex-col lg:flex-row overflow-hidden">
+      {/* Contenedor principal con altura fija uniforme en escritorio */}
+      <div className="relative z-10 bg-white/95 backdrop-blur-md text-[#0F172A] w-full max-w-[1680px] min-h-[calc(100vh-0.5rem)] sm:min-h-[calc(100vh-1.5rem)] lg:h-[calc(100vh-1.5rem)] sm:rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.10)] border border-slate-200/90 flex flex-col lg:flex-row overflow-hidden">
         <Navbar user={user} activeTab={activeTab} setActiveTab={setActiveTab} />
 
-        <div className="flex-1 p-4 md:p-5 flex flex-col justify-between">
-          <div>
-            {/* Cabecera Fija en Todas las Páginas */}
-            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-200/80">
-              <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-slate-400 absolute left-4 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Buscar reportes, ventas o materiales..."
-                  className="w-full bg-white border border-slate-200 rounded-full pl-10 pr-4 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+          {/* Cabecera fija en la parte superior */}
+          <header className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 md:px-5 pt-4 md:pt-5 pb-4 border-b border-slate-200/80">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-4 top-2.5" />
+              <input
+                type="text"
+                placeholder="Buscar reportes, ventas o materiales..."
+                className="w-full bg-white border border-slate-200 rounded-full pl-10 pr-4 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
 
-              {/* Botón Modo Oscuro + Bloque de Usuario */}
-              <div className="flex items-center justify-between sm:justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDarkMode((prev) => !prev)}
-                  className="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-[#0F172A] hover:border-[#2563EB] transition shadow-xs"
-                  title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-                >
-                  {darkMode ? (
-                    <>
-                      <Sun className="w-4 h-4 text-amber-400" />
-                      <span className="hidden md:inline">Modo Claro</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-4 h-4 text-[#2563EB]" />
-                      <span className="hidden md:inline">Modo Oscuro</span>
-                    </>
-                  )}
-                </button>
+            {/* Botón Modo Oscuro + Bloque de Usuario */}
+            <div className="flex items-center justify-between sm:justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setDarkMode((prev) => !prev)}
+                className="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-[#0F172A] hover:border-[#2563EB] transition shadow-xs"
+                title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              >
+                {darkMode ? (
+                  <>
+                    <Sun className="w-4 h-4 text-amber-400" />
+                    <span className="hidden md:inline">Modo Claro</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4 text-[#2563EB]" />
+                    <span className="hidden md:inline">Modo Oscuro</span>
+                  </>
+                )}
+              </button>
 
-                <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2 flex items-center gap-4 shadow-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#0F172A] text-[#93C5FD] flex items-center justify-center font-bold">
-                      <UserIcon className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-[#0F172A] leading-tight">{user.nombre}</p>
-                      <p className="text-[10px] text-[#2563EB] uppercase font-extrabold">
-                        {user.role}
-                      </p>
-                    </div>
+              <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2 flex items-center gap-4 shadow-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-[#0F172A] text-[#93C5FD] flex items-center justify-center font-bold">
+                    <UserIcon className="w-4 h-4" />
                   </div>
-
-                  <div className="border-l border-slate-200 pl-4">
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="flex items-center gap-1 text-[11px] text-red-600 hover:text-red-700 font-bold transition"
-                    >
-                      <LogOut className="w-3.5 h-3.5" /> Salir
-                    </button>
+                  <div>
+                    <p className="text-xs font-bold text-[#0F172A] leading-tight">{user.nombre}</p>
+                    <p className="text-[10px] text-[#2563EB] uppercase font-extrabold">
+                      {user.role}
+                    </p>
                   </div>
                 </div>
-              </div>
-            </header>
 
+                <div className="border-l border-slate-200 pl-4">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex items-center gap-1 text-[11px] text-red-600 hover:text-red-700 font-bold transition"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Salir
+                  </button>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* Contenido interno con scroll independiente (la altura del marco nunca cambia) */}
+          <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 md:p-5">
             {activeTab === 'dashboard' && (
               <DashboardPage
                 user={user}
@@ -371,27 +377,15 @@ export default function App() {
             )}
 
             {activeTab === 'inventario' && (
-              <InventoryPage
-                user={user}
-                products={products}
-                setProducts={setProducts}
-              />
+              <InventoryPage user={user} products={products} setProducts={setProducts} />
             )}
 
             {activeTab === 'clientes' && (
-              <ClientsPage
-                user={user}
-                clients={clients}
-                setClients={setClients}
-              />
+              <ClientsPage user={user} clients={clients} setClients={setClients} />
             )}
 
             {activeTab === 'proveedores' && (
-              <SuppliersPage
-                user={user}
-                suppliers={suppliers}
-                setSuppliers={setSuppliers}
-              />
+              <SuppliersPage user={user} suppliers={suppliers} setSuppliers={setSuppliers} />
             )}
 
             {activeTab === 'reportes' && (
@@ -403,7 +397,7 @@ export default function App() {
                 <div>
                   <h2 className="text-xl font-extrabold text-[#0F172A]">Usuarios</h2>
                   <p className="text-xs text-slate-500">
-                    Registra nuevas cuentas para el personal de la librería, administra roles y supervisa el acceso al sistema.
+                    Registra nuevas cuentas para el personal de la librería y administra sus permisos.
                   </p>
                 </div>
 
@@ -469,14 +463,14 @@ export default function App() {
                 )}
 
                 {/* Fila Principal: Registro + Directorio */}
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch min-h-[480px]">
                   <div className="xl:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
                     <div>
                       <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2 mb-4">
                         <UserPlus className="w-4 h-4 text-[#2563EB]" />
                         Registrar Nuevo Usuario
                       </h3>
-                      <form onSubmit={handleCreateUser} className="space-y-3.5">
+                      <form onSubmit={handleCreateUser} className="space-y-4">
                         <div>
                           <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
                             Nombre Completo
@@ -497,7 +491,7 @@ export default function App() {
                             type="email"
                             value={newEmail}
                             onChange={(e) => setNewEmail(e.target.value)}
-                            placeholder="carlos@libreria.com"
+                            placeholder="carlos@gmail.com"
                             className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2.5 text-xs"
                           />
                         </div>
@@ -526,7 +520,7 @@ export default function App() {
                             className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2.5 text-xs"
                           />
 
-                          <div className="mt-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                          <div className="mt-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
                             <div className="flex justify-between text-[11px]">
                               <span className="text-slate-500 flex items-center gap-1">
                                 <Lock className="w-3 h-3 text-[#2563EB]" /> Seguridad de contraseña:
@@ -538,21 +532,41 @@ export default function App() {
                             <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                               <div
                                 className={`h-full transition-all ${
-                                  newPassword.length > 0 ? `${pwdStrength.color}${pwdStrength.width}` : 'w-0'
+                                  newPassword.length > 0
+                                    ? `${pwdStrength.color} ${pwdStrength.width}`
+                                    : 'w-0'
                                 }`}
                               />
                             </div>
                             <div className="grid grid-cols-2 gap-1.5 pt-1 text-[10px] text-slate-500">
-                              <span className={newPassword.length >= 8 ? 'text-emerald-700 font-bold' : ''}>
+                              <span
+                                className={
+                                  newPassword.length >= 8 ? 'text-emerald-700 font-bold' : ''
+                                }
+                              >
                                 • 8+ caracteres
                               </span>
-                              <span className={/[A-Z]/.test(newPassword) ? 'text-emerald-700 font-bold' : ''}>
+                              <span
+                                className={
+                                  /[A-Z]/.test(newPassword) ? 'text-emerald-700 font-bold' : ''
+                                }
+                              >
                                 • Una mayúscula
                               </span>
-                              <span className={/[0-9]/.test(newPassword) ? 'text-emerald-700 font-bold' : ''}>
+                              <span
+                                className={
+                                  /[0-9]/.test(newPassword) ? 'text-emerald-700 font-bold' : ''
+                                }
+                              >
                                 • Al menos un número
                               </span>
-                              <span className={/[^A-Za-z0-9]/.test(newPassword) ? 'text-emerald-700 font-bold' : ''}>
+                              <span
+                                className={
+                                  /[^A-Za-z0-9]/.test(newPassword)
+                                    ? 'text-emerald-700 font-bold'
+                                    : ''
+                                }
+                              >
                                 • Símbolo (!@#$)
                               </span>
                             </div>
@@ -561,7 +575,7 @@ export default function App() {
 
                         <button
                           type="submit"
-                          className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-extrabold text-xs uppercase tracking-wider transition shadow-sm"
+                          className="w-full py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-extrabold text-xs uppercase tracking-wider transition shadow-sm"
                         >
                           Crear Cuenta
                         </button>
@@ -617,7 +631,7 @@ export default function App() {
                         <tbody>
                           {filteredUsers.length === 0 ? (
                             <tr>
-                              <td colSpan={5} className="p-8 text-center text-slate-400">
+                              <td colSpan={5} className="p-10 text-center text-slate-400">
                                 {showDeletedUsers
                                   ? 'No hay usuarios dados de baja.'
                                   : 'No se encontraron usuarios con ese criterio.'}
@@ -643,7 +657,7 @@ export default function App() {
 
                               return (
                                 <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50">
-                                  <td className="p-2.5">
+                                  <td className="p-3">
                                     <div className="flex items-center gap-2.5">
                                       <div className="w-8 h-8 rounded-full bg-[#0F172A] text-[#93C5FD] flex items-center justify-center text-[11px] font-black shrink-0">
                                         {initials || 'US'}
@@ -661,7 +675,7 @@ export default function App() {
                                       </div>
                                     </div>
                                   </td>
-                                  <td className="p-2.5">
+                                  <td className="p-3">
                                     <span
                                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                                         u.role === 'admin'
@@ -672,13 +686,13 @@ export default function App() {
                                       {u.role}
                                     </span>
                                   </td>
-                                  <td className="p-2.5">
+                                  <td className="p-3">
                                     <p className="font-bold text-[#0F172A]">{userRevenue.toFixed(2)} Bs</p>
                                     <p className="text-[10px] text-slate-400">
                                       {userSales.length} mov.
                                     </p>
                                   </td>
-                                  <td className="p-2.5">
+                                  <td className="p-3">
                                     {u.deletedAt ? (
                                       <span className="px-2 py-0.5 bg-red-50 text-red-700 rounded text-[10px] font-bold">
                                         Inactivo
@@ -689,7 +703,7 @@ export default function App() {
                                       </span>
                                     )}
                                   </td>
-                                  <td className="p-2.5 text-right">
+                                  <td className="p-3 text-right">
                                     {!u.deletedAt ? (
                                       u.email.toLowerCase() !== user.email.toLowerCase() ? (
                                         <button
@@ -721,108 +735,6 @@ export default function App() {
                           )}
                         </tbody>
                       </table>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Fila Inferior: Matriz de Permisos + Actividad Reciente */}
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-                  <div className="xl:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2 mb-3">
-                      <ShieldCheck className="w-4 h-4 text-[#2563EB]" />
-                      Matriz de Permisos por Rol
-                    </h3>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="border-b border-slate-100 text-slate-400 text-[11px]">
-                            <th className="py-2 pr-2">Módulo / Capacidad</th>
-                            <th className="py-2 px-3 text-center">Administrador</th>
-                            <th className="py-2 px-3 text-center">Vendedor</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {[
-                            { name: 'Dashboard, Ventas Rápidas y Punto de Venta', admin: true, vendor: true },
-                            { name: 'Consulta de Inventario, Clientes y Proveedores', admin: true, vendor: true },
-                            { name: 'Reportes Estadísticos y Exportación PDF', admin: true, vendor: true },
-                            { name: 'Alta, Edición y Baja Lógica de Catálogo / Proveedores', admin: true, vendor: false },
-                            { name: 'Gestión de Usuarios y Logs de Auditoría', admin: true, vendor: false },
-                          ].map((perm) => (
-                            <tr key={perm.name} className="border-b border-slate-100 last:border-0">
-                              <td className="py-2.5 pr-2 font-medium text-[#0F172A]">{perm.name}</td>
-                              <td className="py-2.5 px-3 text-center">
-                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 text-emerald-700">
-                                  <Check className="w-3.5 h-3.5" />
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3 text-center">
-                                {perm.vendor ? (
-                                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 text-emerald-700">
-                                    <Check className="w-3.5 h-3.5" />
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-400">
-                                    <X className="w-3.5 h-3.5" />
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  <div className="xl:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2">
-                          <Activity className="w-4 h-4 text-[#2563EB]" />
-                          Actividad Reciente de Accesos
-                        </h3>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('logs')}
-                          className="text-[11px] font-bold text-[#2563EB] hover:underline"
-                        >
-                          Ver historial completo →
-                        </button>
-                      </div>
-
-                      {logs.length === 0 ? (
-                        <p className="text-xs text-slate-400 py-6 text-center">
-                          Aún no hay registros de acceso recientes.
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          {logs.slice(0, 5).map((log) => (
-                            <div
-                              key={log.id}
-                              className="flex items-center justify-between gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="font-bold text-[#0F172A] truncate">{log.usuario}</p>
-                                <p className="text-[10px] text-slate-500 truncate">
-                                  {log.browser} · IP {log.ip}
-                                </p>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <span
-                                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                    log.evento === 'ingreso'
-                                      ? 'bg-[#EFF6FF] text-[#2563EB]'
-                                      : 'bg-red-50 text-red-600'
-                                  }`}
-                                >
-                                  {log.evento}
-                                </span>
-                                <p className="text-[10px] text-slate-400 mt-0.5">{log.fechaHora}</p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -870,7 +782,7 @@ export default function App() {
                 </div>
               </div>
             )}
-          </div>
+          </main>
         </div>
       </div>
 
