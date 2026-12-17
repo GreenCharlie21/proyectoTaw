@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import {
   Search,
   LogOut,
@@ -10,6 +10,14 @@ import {
   CheckCircle2,
   Moon,
   Sun,
+  Users,
+  ShieldCheck,
+  Shield,
+  UserX,
+  Lock,
+  Activity,
+  Check,
+  X,
 } from 'lucide-react';
 import Navbar from './components/Navbar';
 import AiAssistant from './components/AiAssistant';
@@ -30,8 +38,6 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
-  const mainRef = useRef<HTMLElement>(null);
-
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     return localStorage.getItem('libreria-theme') === 'dark';
   });
@@ -47,13 +53,9 @@ export default function App() {
     }
   }, [darkMode]);
 
-  // Vuelve al inicio del panel cada vez que cambias de sección
-  useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 });
-  }, [activeTab]);
-
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [showDeletedUsers, setShowDeletedUsers] = useState<boolean>(false);
+  const [userSearch, setUserSearch] = useState<string>('');
   const [newNombre, setNewNombre] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -91,7 +93,7 @@ export default function App() {
     verifySession();
   }, []);
 
-  // Carga los datos del sistema al iniciar sesión
+  // Carga los datos reales del servidor al iniciar sesión
   useEffect(() => {
     if (!user) return;
 
@@ -123,16 +125,16 @@ export default function App() {
           );
         }
       } catch (err) {
-        console.error('Error cargando datos:', err);
+        console.error('Error cargando datos del servidor:', err);
       }
     };
 
     loadData();
   }, [user]);
 
-  // Actualiza los logs en vivo cada vez que el administrador entra a la pestaña Logs
+  // Actualiza los logs cada vez que el admin entra a Logs o Usuarios
   useEffect(() => {
-    if (user?.role === 'admin' && activeTab === 'logs') {
+    if (user?.role === 'admin' && (activeTab === 'logs' || activeTab === 'usuarios')) {
       api
         .getLogs()
         .then((logsData) => {
@@ -263,80 +265,89 @@ export default function App() {
   }
 
   const pwdStrength = evaluatePasswordStrength(newPassword);
-  const filteredUsers = users.filter((u) =>
-    showDeletedUsers ? Boolean(u.deletedAt) : !u.deletedAt,
-  );
+  const activeUsersList = users.filter((u) => !u.deletedAt);
+  const adminCount = activeUsersList.filter((u) => u.role === 'admin').length;
+  const vendorCount = activeUsersList.filter((u) => u.role === 'vendedor').length;
   const deletedUsersCount = users.filter((u) => Boolean(u.deletedAt)).length;
 
+  const filteredUsers = users.filter((u) => {
+    const matchesStatus = showDeletedUsers ? Boolean(u.deletedAt) : !u.deletedAt;
+    const q = userSearch.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      u.nombre.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      u.role.toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
+  });
+
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden relative p-1 sm:p-3 flex items-center justify-center">
+    <div className="min-h-screen relative p-1 sm:p-3 flex items-center justify-center">
       <LuxuryBlueBackground />
 
-      {/* Contenedor principal con altura fija uniforme en escritorio */}
-      <div className="relative z-10 bg-white/95 backdrop-blur-md text-[#0F172A] w-full max-w-[1680px] min-h-[calc(100vh-0.5rem)] sm:min-h-[calc(100vh-1.5rem)] lg:h-[calc(100vh-1.5rem)] sm:rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.10)] border border-slate-200/90 flex flex-col lg:flex-row overflow-hidden">
+      <div className="relative z-10 bg-white/95 backdrop-blur-md text-[#0F172A] w-full max-w-[1680px] sm:rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.10)] border border-slate-200/90 flex flex-col lg:flex-row overflow-hidden">
         <Navbar user={user} activeTab={activeTab} setActiveTab={setActiveTab} />
 
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-          {/* Cabecera fija en la parte superior */}
-          <header className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 md:px-5 pt-4 md:pt-5 pb-4 border-b border-slate-200/80">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-4 top-2.5" />
-              <input
-                type="text"
-                placeholder="Buscar reportes, ventas o materiales..."
-                className="w-full bg-white border border-slate-200 rounded-full pl-10 pr-4 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
+        <div className="flex-1 p-4 md:p-5 flex flex-col justify-between">
+          <div>
+            {/* Cabecera Fija en Todas las Páginas */}
+            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-200/80">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-4 top-2.5" />
+                <input
+                  type="text"
+                  placeholder="Buscar reportes, ventas o materiales..."
+                  className="w-full bg-white border border-slate-200 rounded-full pl-10 pr-4 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
 
-            {/* Botón Modo Oscuro + Bloque de Usuario */}
-            <div className="flex items-center justify-between sm:justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDarkMode((prev) => !prev)}
-                className="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-[#0F172A] hover:border-[#2563EB] transition shadow-xs"
-                title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-              >
-                {darkMode ? (
-                  <>
-                    <Sun className="w-4 h-4 text-amber-400" />
-                    <span className="hidden md:inline">Modo Claro</span>
-                  </>
-                ) : (
-                  <>
-                    <Moon className="w-4 h-4 text-[#2563EB]" />
-                    <span className="hidden md:inline">Modo Oscuro</span>
-                  </>
-                )}
-              </button>
+              {/* Botón Modo Oscuro + Bloque de Usuario */}
+              <div className="flex items-center justify-between sm:justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDarkMode((prev) => !prev)}
+                  className="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-[#0F172A] hover:border-[#2563EB] transition shadow-xs"
+                  title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                >
+                  {darkMode ? (
+                    <>
+                      <Sun className="w-4 h-4 text-amber-400" />
+                      <span className="hidden md:inline">Modo Claro</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="w-4 h-4 text-[#2563EB]" />
+                      <span className="hidden md:inline">Modo Oscuro</span>
+                    </>
+                  )}
+                </button>
 
-              <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2 flex items-center gap-4 shadow-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-[#0F172A] text-[#93C5FD] flex items-center justify-center font-bold">
-                    <UserIcon className="w-4 h-4" />
+                <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2 flex items-center gap-4 shadow-xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-[#0F172A] text-[#93C5FD] flex items-center justify-center font-bold">
+                      <UserIcon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[#0F172A] leading-tight">{user.nombre}</p>
+                      <p className="text-[10px] text-[#2563EB] uppercase font-extrabold">
+                        {user.role}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-bold text-[#0F172A] leading-tight">{user.nombre}</p>
-                    <p className="text-[10px] text-[#2563EB] uppercase font-extrabold">
-                      {user.role}
-                    </p>
-                  </div>
-                </div>
 
-                <div className="border-l border-slate-200 pl-4">
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex items-center gap-1 text-[11px] text-red-600 hover:text-red-700 font-bold transition"
-                  >
-                    <LogOut className="w-3.5 h-3.5" /> Salir
-                  </button>
+                  <div className="border-l border-slate-200 pl-4">
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="flex items-center gap-1 text-[11px] text-red-600 hover:text-red-700 font-bold transition"
+                    >
+                      <LogOut className="w-3.5 h-3.5" /> Salir
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          </header>
+            </header>
 
-          {/* Contenido interno con scroll independiente (la altura del marco nunca cambia) */}
-          <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-4 md:p-5">
             {activeTab === 'dashboard' && (
               <DashboardPage
                 user={user}
@@ -360,15 +371,27 @@ export default function App() {
             )}
 
             {activeTab === 'inventario' && (
-              <InventoryPage user={user} products={products} setProducts={setProducts} />
+              <InventoryPage
+                user={user}
+                products={products}
+                setProducts={setProducts}
+              />
             )}
 
             {activeTab === 'clientes' && (
-              <ClientsPage user={user} clients={clients} setClients={setClients} />
+              <ClientsPage
+                user={user}
+                clients={clients}
+                setClients={setClients}
+              />
             )}
 
             {activeTab === 'proveedores' && (
-              <SuppliersPage user={user} suppliers={suppliers} setSuppliers={setSuppliers} />
+              <SuppliersPage
+                user={user}
+                suppliers={suppliers}
+                setSuppliers={setSuppliers}
+              />
             )}
 
             {activeTab === 'reportes' && (
@@ -380,8 +403,55 @@ export default function App() {
                 <div>
                   <h2 className="text-xl font-extrabold text-[#0F172A]">Usuarios</h2>
                   <p className="text-xs text-slate-500">
-                    Registra nuevas cuentas para el personal de la librería y administra sus permisos.
+                    Registra nuevas cuentas para el personal de la librería, administra roles y supervisa el acceso al sistema.
                   </p>
+                </div>
+
+                {/* Resumen de Personal (4 tarjetas) */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+                    <div>
+                      <p className="text-[10px] text-slate-400 uppercase font-bold">Personal Activo</p>
+                      <p className="text-2xl font-black text-[#0F172A] mt-0.5">{activeUsersList.length}</p>
+                      <p className="text-[11px] text-slate-500">Cuentas habilitadas</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+                      <Users className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+                    <div>
+                      <p className="text-[10px] text-slate-400 uppercase font-bold">Administradores</p>
+                      <p className="text-2xl font-black text-[#2563EB] mt-0.5">{adminCount}</p>
+                      <p className="text-[11px] text-slate-500">Control total</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-[#93C5FD] flex items-center justify-center">
+                      <ShieldCheck className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+                    <div>
+                      <p className="text-[10px] text-slate-400 uppercase font-bold">Vendedores</p>
+                      <p className="text-2xl font-black text-emerald-700 mt-0.5">{vendorCount}</p>
+                      <p className="text-[11px] text-slate-500">Caja y atención</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                      <Shield className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+                    <div>
+                      <p className="text-[10px] text-slate-400 uppercase font-bold">En Papelera</p>
+                      <p className="text-2xl font-black text-red-600 mt-0.5">{deletedUsersCount}</p>
+                      <p className="text-[11px] text-slate-500">Bajas lógicas</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+                      <UserX className="w-5 h-5" />
+                    </div>
+                  </div>
                 </div>
 
                 {userError && (
@@ -398,166 +468,361 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                  <div className="xl:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2 mb-4">
-                      <UserPlus className="w-4 h-4 text-[#2563EB]" />
-                      Registrar Nuevo Usuario
-                    </h3>
-                    <form onSubmit={handleCreateUser} className="space-y-3.5">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                          Nombre Completo
-                        </label>
-                        <input
-                          type="text"
-                          value={newNombre}
-                          onChange={(e) => setNewNombre(e.target.value)}
-                          placeholder="Ej. Carlos Mendoza"
-                          className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2 text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                          Correo Electrónico
-                        </label>
-                        <input
-                          type="email"
-                          value={newEmail}
-                          onChange={(e) => setNewEmail(e.target.value)}
-                          placeholder="carlos@gmail.com"
-                          className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2 text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                          Rol
-                        </label>
-                        <select
-                          value={newRole}
-                          onChange={(e) => setNewRole(e.target.value as Role)}
-                          className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2 text-xs"
-                        >
-                          <option value="vendedor">Vendedor</option>
-                          <option value="admin">Administrador</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                          Contraseña
-                        </label>
-                        <input
-                          type="password"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="Mín. 8 caracteres, mayúscula, número y símbolo"
-                          className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2 text-xs"
-                        />
-                        {newPassword.length > 0 && (
-                          <div className="mt-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                            <div className="flex justify-between text-[11px] mb-1">
-                              <span className="text-slate-500">Nivel de seguridad:</span>
-                              <span className="font-bold text-[#0F172A]">{pwdStrength.label}</span>
+                {/* Fila Principal: Registro + Directorio */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+                  <div className="xl:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+                    <div>
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2 mb-4">
+                        <UserPlus className="w-4 h-4 text-[#2563EB]" />
+                        Registrar Nuevo Usuario
+                      </h3>
+                      <form onSubmit={handleCreateUser} className="space-y-3.5">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                            Nombre Completo
+                          </label>
+                          <input
+                            type="text"
+                            value={newNombre}
+                            onChange={(e) => setNewNombre(e.target.value)}
+                            placeholder="Ej. Carlos Mendoza"
+                            className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2.5 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                            Correo Electrónico
+                          </label>
+                          <input
+                            type="email"
+                            value={newEmail}
+                            onChange={(e) => setNewEmail(e.target.value)}
+                            placeholder="carlos@libreria.com"
+                            className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2.5 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                            Rol de Acceso
+                          </label>
+                          <select
+                            value={newRole}
+                            onChange={(e) => setNewRole(e.target.value as Role)}
+                            className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2.5 text-xs"
+                          >
+                            <option value="vendedor">Vendedor (Ventas, Clientes e Inventario)</option>
+                            <option value="admin">Administrador (Acceso Total y Auditoría)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                            Contraseña
+                          </label>
+                          <input
+                            type="password"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="Mín. 8 caracteres, mayúscula, número y símbolo"
+                            className="w-full bg-slate-50 border border-slate-200 text-[#0F172A] rounded-xl px-3.5 py-2.5 text-xs"
+                          />
+
+                          <div className="mt-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-slate-500 flex items-center gap-1">
+                                <Lock className="w-3 h-3 text-[#2563EB]" /> Seguridad de contraseña:
+                              </span>
+                              <span className="font-bold text-[#0F172A]">
+                                {newPassword.length > 0 ? pwdStrength.label : 'Sin ingresar'}
+                              </span>
                             </div>
                             <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                               <div
-                                className={`h-full transition-all ${pwdStrength.color} ${pwdStrength.width}`}
+                                className={`h-full transition-all ${
+                                  newPassword.length > 0 ? `${pwdStrength.color}${pwdStrength.width}` : 'w-0'
+                                }`}
                               />
                             </div>
+                            <div className="grid grid-cols-2 gap-1.5 pt-1 text-[10px] text-slate-500">
+                              <span className={newPassword.length >= 8 ? 'text-emerald-700 font-bold' : ''}>
+                                • 8+ caracteres
+                              </span>
+                              <span className={/[A-Z]/.test(newPassword) ? 'text-emerald-700 font-bold' : ''}>
+                                • Una mayúscula
+                              </span>
+                              <span className={/[0-9]/.test(newPassword) ? 'text-emerald-700 font-bold' : ''}>
+                                • Al menos un número
+                              </span>
+                              <span className={/[^A-Za-z0-9]/.test(newPassword) ? 'text-emerald-700 font-bold' : ''}>
+                                • Símbolo (!@#$)
+                              </span>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                      <button
-                        type="submit"
-                        className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-extrabold text-xs uppercase tracking-wider transition"
-                      >
-                        Crear Cuenta
-                      </button>
-                    </form>
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-extrabold text-xs uppercase tracking-wider transition shadow-sm"
+                        >
+                          Crear Cuenta
+                        </button>
+                      </form>
+                    </div>
                   </div>
 
-                  <div className="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-                    <div className="flex items-center justify-between gap-3 mb-4">
+                  {/* Tabla de Personal Registrado */}
+                  <div className="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                       <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A]">
                         {showDeletedUsers ? 'Usuarios Dados de Baja' : 'Personal Registrado'}
                       </h3>
-                      <button
-                        type="button"
-                        onClick={() => setShowDeletedUsers((prev) => !prev)}
-                        className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold transition ${
-                          showDeletedUsers
-                            ? 'bg-[#EFF6FF] text-[#2563EB] border border-[#93C5FD]'
-                            : 'bg-slate-100 text-[#0F172A] hover:bg-slate-200'
-                        }`}
-                      >
-                        {showDeletedUsers
-                          ? 'Ver Activos'
-                          : `Ver Papelera${deletedUsersCount > 0 ? ` (${deletedUsersCount})` : ''}`}
-                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2" />
+                          <input
+                            type="text"
+                            value={userSearch}
+                            onChange={(e) => setUserSearch(e.target.value)}
+                            placeholder="Buscar usuario..."
+                            className="bg-slate-50 border border-slate-200 text-[#0F172A] rounded-full pl-8 pr-3 py-1.5 text-[11px] focus:outline-none focus:border-[#2563EB]"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowDeletedUsers((prev) => !prev)}
+                          className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold transition shrink-0 ${
+                            showDeletedUsers
+                              ? 'bg-[#EFF6FF] text-[#2563EB] border border-[#93C5FD]'
+                              : 'bg-slate-100 text-[#0F172A] hover:bg-slate-200'
+                          }`}
+                        >
+                          {showDeletedUsers
+                            ? 'Ver Activos'
+                            : `Ver Papelera${deletedUsersCount > 0 ? ` (${deletedUsersCount})` : ''}`}
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto flex-1">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
                           <tr className="border-b border-slate-100 text-slate-400">
-                            <th className="p-2.5">Nombre</th>
-                            <th className="p-2.5">Correo</th>
+                            <th className="p-2.5">Usuario</th>
                             <th className="p-2.5">Rol</th>
+                            <th className="p-2.5">Ventas</th>
+                            <th className="p-2.5">Estado</th>
                             <th className="p-2.5 text-right">Acción</th>
                           </tr>
                         </thead>
                         <tbody>
                           {filteredUsers.length === 0 ? (
                             <tr>
-                              <td colSpan={4} className="p-6 text-center text-slate-400">
+                              <td colSpan={5} className="p-8 text-center text-slate-400">
                                 {showDeletedUsers
                                   ? 'No hay usuarios dados de baja.'
-                                  : 'No hay usuarios registrados.'}
+                                  : 'No se encontraron usuarios con ese criterio.'}
                               </td>
                             </tr>
                           ) : (
-                            filteredUsers.map((u) => (
-                              <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50">
-                                <td className="p-2.5 font-semibold text-[#0F172A]">{u.nombre}</td>
-                                <td className="p-2.5 text-slate-600">{u.email}</td>
-                                <td className="p-2.5">
-                                  <span
-                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                      u.role === 'admin'
-                                        ? 'bg-[#EFF6FF] text-[#2563EB]'
-                                        : 'bg-slate-100 text-slate-600'
-                                    }`}
-                                  >
-                                    {u.role}
-                                  </span>
-                                </td>
-                                <td className="p-2.5 text-right">
-                                  {!u.deletedAt ? (
-                                    u.email.toLowerCase() !== user.email.toLowerCase() && (
+                            filteredUsers.map((u) => {
+                              const userSales = sales.filter(
+                                (s) =>
+                                  s.vendedor.toLowerCase() === u.email.toLowerCase() ||
+                                  s.vendedor.toLowerCase() === u.nombre.toLowerCase(),
+                              );
+                              const userRevenue = userSales.reduce(
+                                (sum, s) => sum + Number(s.total),
+                                0,
+                              );
+                              const initials = u.nombre
+                                .split(' ')
+                                .map((n) => n[0])
+                                .slice(0, 2)
+                                .join('')
+                                .toUpperCase();
+
+                              return (
+                                <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50">
+                                  <td className="p-2.5">
+                                    <div className="flex items-center gap-2.5">
+                                      <div className="w-8 h-8 rounded-full bg-[#0F172A] text-[#93C5FD] flex items-center justify-center text-[11px] font-black shrink-0">
+                                        {initials || 'US'}
+                                      </div>
+                                      <div>
+                                        <p className="font-bold text-[#0F172A] leading-tight">
+                                          {u.nombre}
+                                          {u.email.toLowerCase() === user.email.toLowerCase() && (
+                                            <span className="ml-1.5 text-[10px] font-bold text-[#2563EB]">
+                                              (Tú)
+                                            </span>
+                                          )}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500">{u.email}</p>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="p-2.5">
+                                    <span
+                                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                        u.role === 'admin'
+                                          ? 'bg-[#EFF6FF] text-[#2563EB]'
+                                          : 'bg-slate-100 text-slate-600'
+                                      }`}
+                                    >
+                                      {u.role}
+                                    </span>
+                                  </td>
+                                  <td className="p-2.5">
+                                    <p className="font-bold text-[#0F172A]">{userRevenue.toFixed(2)} Bs</p>
+                                    <p className="text-[10px] text-slate-400">
+                                      {userSales.length} mov.
+                                    </p>
+                                  </td>
+                                  <td className="p-2.5">
+                                    {u.deletedAt ? (
+                                      <span className="px-2 py-0.5 bg-red-50 text-red-700 rounded text-[10px] font-bold">
+                                        Inactivo
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[10px] font-bold">
+                                        Activo
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="p-2.5 text-right">
+                                    {!u.deletedAt ? (
+                                      u.email.toLowerCase() !== user.email.toLowerCase() ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteUser(u.id)}
+                                          className="p-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100"
+                                          title="Dar de baja"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      ) : (
+                                        <span className="text-[10px] text-slate-400 font-semibold">
+                                          Sesión actual
+                                        </span>
+                                      )
+                                    ) : (
                                       <button
                                         type="button"
-                                        onClick={() => handleDeleteUser(u.id)}
-                                        className="p-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100"
-                                        title="Dar de baja"
+                                        onClick={() => handleRestoreUser(u.id)}
+                                        className="inline-flex items-center gap-1 px-3 py-1 bg-[#0F172A] hover:bg-[#2563EB] text-white text-[11px] font-bold rounded-lg transition"
                                       >
-                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <RotateCcw className="w-3 h-3" /> Restaurar
                                       </button>
-                                    )
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRestoreUser(u.id)}
-                                      className="inline-flex items-center gap-1 px-3 py-1 bg-[#0F172A] hover:bg-[#2563EB] text-white text-[11px] font-bold rounded-lg transition"
-                                    >
-                                      <RotateCcw className="w-3 h-3" /> Restaurar
-                                    </button>
-                                  )}
-                                </td>
-                              </tr>
-                            ))
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })
                           )}
                         </tbody>
                       </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Fila Inferior: Matriz de Permisos + Actividad Reciente */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                  <div className="xl:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2 mb-3">
+                      <ShieldCheck className="w-4 h-4 text-[#2563EB]" />
+                      Matriz de Permisos por Rol
+                    </h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-100 text-slate-400 text-[11px]">
+                            <th className="py-2 pr-2">Módulo / Capacidad</th>
+                            <th className="py-2 px-3 text-center">Administrador</th>
+                            <th className="py-2 px-3 text-center">Vendedor</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {[
+                            { name: 'Dashboard, Ventas Rápidas y Punto de Venta', admin: true, vendor: true },
+                            { name: 'Consulta de Inventario, Clientes y Proveedores', admin: true, vendor: true },
+                            { name: 'Reportes Estadísticos y Exportación PDF', admin: true, vendor: true },
+                            { name: 'Alta, Edición y Baja Lógica de Catálogo / Proveedores', admin: true, vendor: false },
+                            { name: 'Gestión de Usuarios y Logs de Auditoría', admin: true, vendor: false },
+                          ].map((perm) => (
+                            <tr key={perm.name} className="border-b border-slate-100 last:border-0">
+                              <td className="py-2.5 pr-2 font-medium text-[#0F172A]">{perm.name}</td>
+                              <td className="py-2.5 px-3 text-center">
+                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 text-emerald-700">
+                                  <Check className="w-3.5 h-3.5" />
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                {perm.vendor ? (
+                                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 text-emerald-700">
+                                    <Check className="w-3.5 h-3.5" />
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-400">
+                                    <X className="w-3.5 h-3.5" />
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="xl:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2">
+                          <Activity className="w-4 h-4 text-[#2563EB]" />
+                          Actividad Reciente de Accesos
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('logs')}
+                          className="text-[11px] font-bold text-[#2563EB] hover:underline"
+                        >
+                          Ver historial completo →
+                        </button>
+                      </div>
+
+                      {logs.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-6 text-center">
+                          Aún no hay registros de acceso recientes.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {logs.slice(0, 5).map((log) => (
+                            <div
+                              key={log.id}
+                              className="flex items-center justify-between gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold text-[#0F172A] truncate">{log.usuario}</p>
+                                <p className="text-[10px] text-slate-500 truncate">
+                                  {log.browser} · IP {log.ip}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                    log.evento === 'ingreso'
+                                      ? 'bg-[#EFF6FF] text-[#2563EB]'
+                                      : 'bg-red-50 text-red-600'
+                                  }`}
+                                >
+                                  {log.evento}
+                                </span>
+                                <p className="text-[10px] text-slate-400 mt-0.5">{log.fechaHora}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -605,7 +870,7 @@ export default function App() {
                 </div>
               </div>
             )}
-          </main>
+          </div>
         </div>
       </div>
 

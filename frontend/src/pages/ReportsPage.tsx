@@ -4,7 +4,7 @@ import {
   FileText,
   BarChart3,
   PieChart,
-  Layers,
+  TrendingUp,
   History,
   Eye,
   Download,
@@ -27,15 +27,7 @@ import {
 import { Bar, Doughnut } from 'react-chartjs-2';
 import type { Product, Sale, User } from '../types';
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  ArcElement,
-  Title,
-  Tooltip,
-  Legend
-);
+ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Title, Tooltip, Legend);
 
 interface ReportsPageProps {
   user: User;
@@ -51,9 +43,7 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
 
   useEffect(() => {
     return () => {
-      if (pdfPreviewUrl) {
-        URL.revokeObjectURL(pdfPreviewUrl);
-      }
+      if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
     };
   }, [pdfPreviewUrl]);
 
@@ -69,7 +59,6 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [pdfPreviewUrl]);
 
-  // Totales generales
   const totalIngresos = sales.reduce((acc, s) => acc + Number(s.total), 0);
   const totalUnidadesVendidas = sales.reduce((acc, s) => acc + Number(s.cantidad), 0);
   const totalEfectivo = sales
@@ -79,44 +68,43 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
     .filter((s) => s.metodoPago === 'QR')
     .reduce((acc, s) => acc + Number(s.total), 0);
 
-  const cashPct = totalIngresos > 0 ? Math.round((totalEfectivo / totalIngresos) * 100) : 0;
+  const efectivoPct = totalIngresos > 0 ? Math.round((totalEfectivo / totalIngresos) * 100) : 0;
   const qrPct = totalIngresos > 0 ? Math.round((totalQR / totalIngresos) * 100) : 0;
 
-  // --- GRÁFICO 1: Top 6 Productos con Mayor Ingreso (Barras Horizontales) ---
+  // 1. Top 6 Productos por Ingresos
   const topProducts = Object.values(
     sales.reduce<Record<string, { nombre: string; ingresos: number; unidades: number }>>(
       (acc, s) => {
         const key = s.productoNombre;
         if (!acc[key]) {
-          acc[key] = { nombre: s.productoNombre, ingresos: 0, unidades: 0 };
+          acc[key] = { nombre: key, ingresos: 0, unidades: 0 };
         }
         acc[key].ingresos += Number(s.total);
         acc[key].unidades += Number(s.cantidad);
         return acc;
       },
-      {}
-    )
+      {},
+    ),
   )
     .sort((a, b) => b.ingresos - a.ingresos)
     .slice(0, 6);
 
-  const topProductsChartData = {
+  const topProductsData = {
     labels: topProducts.map((p) =>
-      p.nombre.length > 22 ? `${p.nombre.slice(0, 22)}…` : p.nombre
+      p.nombre.length > 22 ? `${p.nombre.slice(0, 22)}...` : p.nombre,
     ),
     datasets: [
       {
         label: 'Ingresos (Bs)',
         data: topProducts.map((p) => Number(p.ingresos.toFixed(2))),
         backgroundColor: '#2563EB',
-        hoverBackgroundColor: '#1D4ED8',
         borderRadius: 6,
-        barThickness: 20,
+        barThickness: 18,
       },
     ],
   };
 
-  const topProductsChartOptions: ChartOptions<'bar'> = {
+  const topProductsOptions: ChartOptions<'bar'> = {
     indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
@@ -124,43 +112,45 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
       legend: { display: false },
       tooltip: {
         callbacks: {
-          title: (items) => {
-            const idx = items[0]?.dataIndex;
-            return idx !== undefined ? (topProducts[idx]?.nombre ?? '') : '';
-          },
           label: (ctx) => {
             const item = topProducts[ctx.dataIndex];
-            return ` ${Number(ctx.raw).toFixed(2)} Bs (${item?.unidades ?? 0} uds.)`;
+            return ` ${Number(ctx.parsed.x ?? 0).toFixed(2)} Bs (${item?.unidades ?? 0} uds.)`;
           },
         },
       },
     },
     scales: {
       x: {
-        beginAtZero: true,
         ticks: {
           color: '#64748b',
           font: { size: 10 },
           callback: (value) => `${value} Bs`,
         },
-        grid: { color: '#f1f5f9' },
+        grid: { color: '#e2e8f0' },
       },
       y: {
-        ticks: { color: '#334155', font: { size: 11, weight: 'bold' } },
+        ticks: { color: '#475569', font: { size: 10 } },
         grid: { display: false },
       },
     },
   };
 
-  // --- GRÁFICO 2: Ingresos por Categoría (Barras Verticales) ---
-  const productCategoryMap = new Map(products.map((p) => [p.id, p.categoria]));
-  const revenueByCategory = CATEGORIES.map((cat) =>
-    Number(
-      sales
-        .filter((s) => productCategoryMap.get(s.productoId) === cat)
-        .reduce((sum, s) => sum + Number(s.total), 0)
-        .toFixed(2)
-    )
+  // 2. Ventas por Categoría
+  const productCategoryMap = new Map<number, string>();
+  const productNameCategoryMap = new Map<string, string>();
+  products.forEach((p) => {
+    productCategoryMap.set(p.id, p.categoria);
+    productNameCategoryMap.set(p.nombre.toLowerCase(), p.categoria);
+  });
+
+  const salesByCategory = CATEGORIES.map((cat) =>
+    sales
+      .filter((s) => {
+        const byId = productCategoryMap.get(s.productoId);
+        const byName = productNameCategoryMap.get(s.productoNombre.toLowerCase());
+        return (byId || byName) === cat;
+      })
+      .reduce((sum, s) => sum + Number(s.total), 0),
   );
 
   const categoryChartData = {
@@ -168,10 +158,10 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
     datasets: [
       {
         label: 'Ventas (Bs)',
-        data: revenueByCategory,
-        backgroundColor: ['#2563EB', '#0F172A', '#06B6D4', '#6366F1'],
+        data: salesByCategory.map((v) => Number(v.toFixed(2))),
+        backgroundColor: ['#2563EB', '#0F172A', '#06B6D4', '#3B82F6'],
         borderRadius: 8,
-        maxBarThickness: 42,
+        barThickness: 28,
       },
     ],
   };
@@ -183,37 +173,35 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
       legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (ctx) => ` ${Number(ctx.raw).toFixed(2)} Bs`,
+          label: (ctx) => ` ${Number(ctx.parsed.y ?? 0).toFixed(2)} Bs`,
         },
       },
     },
     scales: {
       x: {
-        ticks: { color: '#334155', font: { size: 11, weight: 'bold' } },
+        ticks: { color: '#475569', font: { size: 11 } },
         grid: { display: false },
       },
       y: {
-        beginAtZero: true,
         ticks: {
           color: '#64748b',
           font: { size: 10 },
           callback: (value) => `${value} Bs`,
         },
-        grid: { color: '#f1f5f9' },
+        grid: { color: '#e2e8f0' },
       },
     },
   };
 
-  // --- GRÁFICO 3: Métodos de Pago (Dona Efectivo vs QR) ---
+  // 3. Métodos de Pago (Efectivo vs QR)
   const paymentChartData = {
-    labels: ['Efectivo', 'Pago con QR'],
+    labels: ['Efectivo', 'QR'],
     datasets: [
       {
         data: [Number(totalEfectivo.toFixed(2)), Number(totalQR.toFixed(2))],
         backgroundColor: ['#0F172A', '#2563EB'],
-        hoverBackgroundColor: ['#1E293B', '#1D4ED8'],
-        borderWidth: 2,
         borderColor: '#ffffff',
+        borderWidth: 2,
       },
     ],
   };
@@ -221,18 +209,18 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
   const paymentChartOptions: ChartOptions<'doughnut'> = {
     responsive: true,
     maintainAspectRatio: false,
-    cutout: '66%',
+    cutout: '68%',
     plugins: {
       legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (ctx) => ` ${ctx.label}: ${Number(ctx.raw).toFixed(2)} Bs`,
+          label: (ctx) => ` ${ctx.label}: ${Number(ctx.parsed ?? 0).toFixed(2)} Bs`,
         },
       },
     },
   };
 
-  // --- GENERACIÓN Y VISTA PREVIA DEL PDF ---
+  // Generación del Reporte PDF
   const buildPDFDoc = () => {
     const doc = new jsPDF();
 
@@ -244,7 +232,7 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
     doc.text(
       `Emitido por: ${user.nombre} (${user.email}) | Fecha: ${new Date().toLocaleString()}`,
       14,
-      31
+      31,
     );
 
     autoTable(doc, {
@@ -278,7 +266,7 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
     doc.text(
       `Total Recaudado: ${totalIngresos.toFixed(2)} Bs  |  Efectivo: ${totalEfectivo.toFixed(2)} Bs  |  QR: ${totalQR.toFixed(2)} Bs`,
       14,
-      finalY + 10
+      finalY + 10,
     );
 
     autoTable(doc, {
@@ -301,17 +289,12 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
   const handlePreviewPDF = () => {
     const doc = buildPDFDoc();
     const blob = doc.output('blob');
-    if (pdfPreviewUrl) {
-      URL.revokeObjectURL(pdfPreviewUrl);
-    }
-    const url = URL.createObjectURL(blob);
-    setPdfPreviewUrl(url);
+    if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+    setPdfPreviewUrl(URL.createObjectURL(blob));
   };
 
   const handleClosePreview = () => {
-    if (pdfPreviewUrl) {
-      URL.revokeObjectURL(pdfPreviewUrl);
-    }
+    if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
     setPdfPreviewUrl(null);
   };
 
@@ -322,128 +305,111 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
 
   return (
     <div className="space-y-4">
-      {/* Cabecera Compacta + Métricas + Botón Vista Previa PDF */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-xs">
-        {/* Título fuera de la tarjeta (igual que Inventario) */}
-        <div>
-          <h2 className="text-xl font-extrabold text-[#0F172A]">Reportes y Estadísticas</h2>
-          <p className="text-xs text-slate-500">
-            Analiza los productos más vendidos, el rendimiento por categoría, los métodos de pago y exporta el reporte en PDF.
-          </p>
-        </div>
-
-        {/* Tarjeta solo para indicadores y botón Vista Previa PDF */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
-            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
-              <p className="text-[10px] text-slate-400 uppercase font-bold">Ingresos Totales</p>
-              <p className="text-base font-black text-[#2563EB]">{totalIngresos.toFixed(2)} Bs</p>
-            </div>
-
-            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
-              <p className="text-[10px] text-slate-400 uppercase font-bold">Unidades Vendidas</p>
-              <p className="text-base font-black text-[#0F172A]">{totalUnidadesVendidas} uds.</p>
-            </div>
-
-            <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
-              <p className="text-[10px] text-slate-400 uppercase font-bold">Catálogo Activo</p>
-              <p className="text-base font-black text-[#0F172A]">{activeProducts.length} materiales</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handlePreviewPDF}
-            className="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#2563EB] text-white px-5 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition shadow-md shrink-0"
-          >
-            <Eye className="w-4 h-4" />
-            Vista Previa PDF
-          </button>
-        </div>
+      {/* Título fuera de la tarjeta (igual que Inventario) */}
+      <div>
+        <h2 className="text-xl font-extrabold text-[#0F172A]">Reportes y Estadísticas</h2>
+        <p className="text-xs text-slate-500">
+          Analiza los productos más vendidos, el rendimiento por categoría, los métodos de pago y exporta el reporte en PDF.
+        </p>
       </div>
 
-      {/* Fila de 3 Gráficos Estadísticos */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Gráfico 1: Top Productos */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between shadow-xs">
+      {/* Tarjeta solo para indicadores y botón Vista Previa PDF */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Ingresos Totales</p>
+            <p className="text-base font-black text-[#2563EB]">{totalIngresos.toFixed(2)} Bs</p>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Unidades Vendidas</p>
+            <p className="text-base font-black text-[#0F172A]">{totalUnidadesVendidas} uds.</p>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Catálogo Activo</p>
+            <p className="text-base font-black text-[#0F172A]">{activeProducts.length} materiales</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handlePreviewPDF}
+          className="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#2563EB] text-white px-5 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition shadow-md shrink-0"
+        >
+          <Eye className="w-4 h-4" />
+          Vista Previa PDF
+        </button>
+      </div>
+
+      {/* Fila de 3 Gráficos Analíticos */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        {/* Top 6 Productos por Ingresos */}
+        <div className="xl:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-[#2563EB]" />
               Top 6 Productos por Ingresos
             </h3>
-            <span className="text-[10px] font-bold text-[#2563EB] bg-[#EFF6FF] px-2 py-0.5 rounded-full">
+            <span className="text-[10px] font-bold bg-[#EFF6FF] text-[#2563EB] px-2 py-0.5 rounded-full">
               En Bs
             </span>
           </div>
-          <div className="h-[230px] w-full">
+          <div className="h-[240px] w-full">
             {topProducts.length === 0 ? (
               <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                Registra ventas para ver el ranking de productos.
+                Aún no hay ventas registradas.
               </div>
             ) : (
-              <Bar data={topProductsChartData} options={topProductsChartOptions} />
+              <Bar data={topProductsData} options={topProductsOptions} />
             )}
           </div>
         </div>
 
-        {/* Gráfico 2: Ventas por Categoría */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between shadow-xs">
+        {/* Ventas por Categoría */}
+        <div className="xl:col-span-4 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#2563EB]" />
+              <TrendingUp className="w-4 h-4 text-[#2563EB]" />
               Ventas por Categoría
             </h3>
-            <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+            <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
               4 rubros
             </span>
           </div>
-          <div className="h-[230px] w-full">
-            {sales.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                Sin ventas por categoría todavía.
-              </div>
-            ) : (
-              <Bar data={categoryChartData} options={categoryChartOptions} />
-            )}
+          <div className="h-[240px] w-full">
+            <Bar data={categoryChartData} options={categoryChartOptions} />
           </div>
         </div>
 
-        {/* Gráfico 3: Métodos de Pago (Dona) */}
-        <div className="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2">
-              <PieChart className="w-4 h-4 text-[#2563EB]" />
-              Métodos de Pago
-            </h3>
-          </div>
+        {/* Métodos de Pago */}
+        <div className="xl:col-span-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] flex items-center gap-2 mb-2">
+            <PieChart className="w-4 h-4 text-[#2563EB]" />
+            Métodos de Pago
+          </h3>
 
-          <div className="h-[155px] w-full flex items-center justify-center">
+          <div className="h-[160px] w-full my-1">
             {totalIngresos === 0 ? (
-              <span className="text-xs text-slate-400">Sin cobros registrados.</span>
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                Sin cobros aún.
+              </div>
             ) : (
               <Doughnut data={paymentChartData} options={paymentChartOptions} />
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100 text-[11px]">
-            <div className="bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">
-              <div className="flex items-center gap-1.5 text-slate-500 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-[#0F172A]" />
-                Efectivo
-              </div>
-              <p className="font-black text-[#0F172A] mt-0.5">
-                {totalEfectivo.toFixed(2)} Bs{' '}
-                <span className="text-[10px] font-bold text-slate-400">({cashPct}%)</span>
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <p className="text-[10px] text-slate-500 font-bold">Efectivo</p>
+              <p className="text-xs font-black text-[#0F172A]">
+                {totalEfectivo.toFixed(2)} Bs ({efectivoPct}%)
               </p>
             </div>
-            <div className="bg-[#EFF6FF]/60 rounded-xl px-2.5 py-1.5 border border-blue-100">
-              <div className="flex items-center gap-1.5 text-[#2563EB] font-semibold">
-                <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
-                QR
-              </div>
-              <p className="font-black text-[#2563EB] mt-0.5">
-                {totalQR.toFixed(2)} Bs{' '}
-                <span className="text-[10px] font-bold text-blue-400">({qrPct}%)</span>
+            <div className="bg-[#EFF6FF] border border-blue-200 rounded-xl p-2.5">
+              <p className="text-[10px] text-[#2563EB] font-bold">• QR</p>
+              <p className="text-xs font-black text-[#2563EB]">
+                {totalQR.toFixed(2)} Bs ({qrPct}%)
               </p>
             </div>
           </div>
@@ -462,7 +428,7 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
           </span>
         </div>
 
-        <div className="overflow-x-auto max-h-[280px] overflow-y-auto pr-1">
+        <div className="overflow-x-auto max-h-[340px] overflow-y-auto pr-1">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="sticky top-0 bg-white">
               <tr className="border-b border-slate-200 text-slate-400 text-[11px]">
@@ -477,28 +443,36 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
               </tr>
             </thead>
             <tbody>
-              {sales.map((s) => (
-                <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50">
-                  <td className="p-2 font-mono font-bold text-[#2563EB]">{s.ticketId}</td>
-                  <td className="p-2 font-semibold text-[#0F172A]">{s.productoNombre}</td>
-                  <td className="p-2 text-slate-600">{s.cantidad} uds.</td>
-                  <td className="p-2 text-slate-600">{Number(s.precioUnitario).toFixed(2)} Bs</td>
-                  <td className="p-2 font-bold text-[#0F172A]">{Number(s.total).toFixed(2)} Bs</td>
-                  <td className="p-2">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        s.metodoPago === 'QR'
-                          ? 'bg-[#EFF6FF] text-[#2563EB]'
-                          : 'bg-emerald-50 text-emerald-700'
-                      }`}
-                    >
-                      {s.metodoPago}
-                    </span>
+              {sales.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-6 text-center text-slate-400">
+                    No hay ventas registradas todavía.
                   </td>
-                  <td className="p-2 text-slate-500">{s.vendedor}</td>
-                  <td className="p-2 text-slate-400">{s.fecha}</td>
                 </tr>
-              ))}
+              ) : (
+                sales.map((s) => (
+                  <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="p-2 font-mono font-bold text-[#2563EB]">{s.ticketId}</td>
+                    <td className="p-2 font-semibold text-[#0F172A]">{s.productoNombre}</td>
+                    <td className="p-2 text-slate-600">{s.cantidad} uds.</td>
+                    <td className="p-2 text-slate-600">{Number(s.precioUnitario).toFixed(2)} Bs</td>
+                    <td className="p-2 font-bold text-[#0F172A]">{Number(s.total).toFixed(2)} Bs</td>
+                    <td className="p-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          s.metodoPago === 'QR'
+                            ? 'bg-[#EFF6FF] text-[#2563EB]'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {s.metodoPago}
+                      </span>
+                    </td>
+                    <td className="p-2 text-slate-500">{s.vendedor}</td>
+                    <td className="p-2 text-slate-400">{s.fecha}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -563,7 +537,7 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
               </div>
             </div>
           </div>,
-          document.body
+          document.body,
         )}
     </div>
   );
