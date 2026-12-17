@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FileText, BarChart3, History, Eye, Download, X, ExternalLink } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -34,6 +35,18 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
     };
   }, [pdfPreviewUrl]);
 
+  useEffect(() => {
+    if (!pdfPreviewUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        URL.revokeObjectURL(pdfPreviewUrl);
+        setPdfPreviewUrl(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pdfPreviewUrl]);
+
   const buildPDFDoc = () => {
     const doc = new jsPDF();
 
@@ -50,7 +63,8 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
 
     autoTable(doc, {
       startY: 38,
-      head: [['Ticket', 'Material', 'Cant.', 'P. Unitario', 'Total (Bs)', 'Pago', 'Vendedor', 'Fecha']],
+      styles: { fontSize: 8.5, cellPadding: 2.5 },
+      head: [['Ticket', 'Material', 'Cant.', 'P. Unit.', 'Total', 'Pago', 'Vendedor', 'Fecha']],
       body: sales.map((s) => [
         s.ticketId,
         s.productoNombre,
@@ -61,6 +75,13 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
         s.vendedor,
         s.fecha,
       ]),
+      columnStyles: {
+        0: { cellWidth: 18 },
+        2: { cellWidth: 12, halign: 'center' },
+        3: { cellWidth: 21, halign: 'right' },
+        4: { cellWidth: 22, halign: 'right' },
+        5: { cellWidth: 16 },
+      },
       headStyles: { fillColor: [37, 99, 235] },
     });
 
@@ -84,6 +105,7 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
 
     autoTable(doc, {
       startY: finalY + 16,
+      styles: { fontSize: 8.5, cellPadding: 2.5 },
       head: [['Código', 'Material', 'Categoría', 'Precio Unitario', 'Stock Actual']],
       body: activeProducts.map((p) => [
         p.codigo,
@@ -264,67 +286,69 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
         </div>
       </div>
 
-      {/* Modal de Vista Previa del PDF */}
-      {pdfPreviewUrl && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
-          onClick={handleClosePreview}
-        >
+      {/* Modal de Vista Previa renderizado sobre document.body */}
+      {pdfPreviewUrl &&
+        createPortal(
           <div
-            className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+            onClick={handleClosePreview}
           >
-            {/* Cabecera del Modal */}
-            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#2563EB]" />
-                <h3 className="text-sm font-extrabold text-[#0F172A]">
-                  Vista Previa — Reporte_Libreria_Lider.pdf
-                </h3>
+            <div
+              className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Cabecera del Modal */}
+              <div className="shrink-0 px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#2563EB]" />
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">
+                    Vista Previa — Reporte_Libreria_Lider.pdf
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <a
+                    href={pdfPreviewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Abrir
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadPDF}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold uppercase tracking-wider transition"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Descargar PDF
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleClosePreview}
+                    className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 transition"
+                    title="Cerrar vista previa"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <a
-                  href={pdfPreviewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Abrir
-                </a>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadPDF}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold uppercase tracking-wider transition"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Descargar PDF
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClosePreview}
-                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 transition"
-                  title="Cerrar vista previa"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+              {/* Visor PDF embebido sin barra de miniaturas */}
+              <div className="flex-1 min-h-0 bg-slate-100">
+                <iframe
+                  src={`${pdfPreviewUrl}#navpanes=0&view=FitH`}
+                  title="Vista previa del reporte PDF"
+                  className="w-full h-full border-0"
+                />
               </div>
             </div>
-
-            {/* Visor PDF embebido */}
-            <div className="flex-1 bg-slate-100">
-              <iframe
-                src={pdfPreviewUrl}
-                title="Vista previa del reporte PDF"
-                className="w-full h-full border-0"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
