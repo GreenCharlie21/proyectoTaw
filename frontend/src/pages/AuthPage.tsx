@@ -55,7 +55,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
     } catch {
       setCaptchaSvg('');
       setError(
-        'No se pudo conectar con el servidor backend (verifica que esté encendido en el puerto 3000).'
+        'No se pudo conectar con el servidor.'
       );
     }
   };

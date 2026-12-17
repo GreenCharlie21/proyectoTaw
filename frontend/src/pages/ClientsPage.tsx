@@ -93,10 +93,10 @@ export default function ClientsPage({ user, clients, setClients }: ClientsPagePr
 
       if (editingId !== null) {
         await api.updateClient(editingId, payload);
-        setSuccess(`Cliente "${cleanNombre}" actualizado en PostgreSQL.`);
+        setSuccess(`Cliente "${cleanNombre}" actualizado.`);
       } else {
         await api.createClient(payload);
-        setSuccess(`Cliente "${cleanNombre}" registrado en PostgreSQL.`);
+        setSuccess(`Cliente "${cleanNombre}" registrado.`);
       }
 
       await refreshClients();

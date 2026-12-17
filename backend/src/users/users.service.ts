@@ -39,7 +39,7 @@ export class UsersService implements OnModuleInit {
           role: 'vendedor',
         }),
       ]);
-      console.log('Usuarios iniciales creados en PostgreSQL (admin y vendedor).');
+      console.log('Usuarios iniciales creados.');
     }
   }
 

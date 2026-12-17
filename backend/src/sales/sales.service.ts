@@ -68,7 +68,7 @@ export class SalesService implements OnModuleInit {
           vendedor: 'admin@libreria.com',
         }),
       ]);
-      console.log('Ventas iniciales creadas en PostgreSQL.');
+      console.log('Ventas iniciales creadas.');
     }
   }
 

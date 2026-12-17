@@ -97,10 +97,10 @@ export default function SuppliersPage({ user, suppliers, setSuppliers }: Supplie
 
       if (editingId !== null) {
         await api.updateSupplier(editingId, payload);
-        setSuccess(`Proveedor "${cleanEmpresa}" actualizado en PostgreSQL.`);
+        setSuccess(`Proveedor "${cleanEmpresa}" actualizado.`);
       } else {
         await api.createSupplier(payload);
-        setSuccess(`Proveedor "${cleanEmpresa}" registrado en PostgreSQL.`);
+        setSuccess(`Proveedor "${cleanEmpresa}" registrado.`);
       }
 
       await refreshSuppliers();

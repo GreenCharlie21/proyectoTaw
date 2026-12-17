@@ -51,7 +51,7 @@ export class ProductsService implements OnModuleInit {
           deletedAt: new Date(),
         }),
       ]);
-      console.log('Productos iniciales creados en PostgreSQL.');
+      console.log('Productos iniciales creados.');
     }
   }
 

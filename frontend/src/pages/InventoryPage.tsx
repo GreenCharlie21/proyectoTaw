@@ -93,10 +93,10 @@ export default function InventoryPage({ user, products, setProducts }: Inventory
 
       if (editingId !== null) {
         await api.updateProduct(editingId, payload);
-        setSuccess(`Producto "${cleanNombre}" actualizado en PostgreSQL.`);
+        setSuccess(`Producto "${cleanNombre}" actualizado.`);
       } else {
         await api.createProduct(payload);
-        setSuccess(`Producto "${cleanNombre}" registrado en PostgreSQL.`);
+        setSuccess(`Producto "${cleanNombre}" registrado.`);
       }
 
       await refreshProducts();

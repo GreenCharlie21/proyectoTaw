@@ -26,7 +26,7 @@ export class ExpensesService implements OnModuleInit {
           registradoPor: 'admin@libreria.com',
         }),
       ]);
-      console.log('Gastos iniciales creados en PostgreSQL.');
+      console.log('Gastos iniciales creados.');
     }
   }
 
