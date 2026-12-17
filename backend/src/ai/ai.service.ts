@@ -229,9 +229,9 @@ ${proveedoresTxt}`;
     if (!apiKey) return null;
 
     const primaryModel =
-      this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-2.5-flash';
+      this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-3.5-flash-lite';
     const modelsToTry = Array.from(
-      new Set([primaryModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite']),
+      new Set([primaryModel, 'gemini-3.5-flash-lite', 'gemini-3.5-flash']),
     );
 
     const recentHistory = (dto.history || []).slice(-6).map((h) => ({
