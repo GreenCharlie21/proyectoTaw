@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Package,
   TrendingUp,
+  Mail,
 } from 'lucide-react';
 import {
   LuxuryBlueBackground,
@@ -39,6 +40,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [recoveryStep, setRecoveryStep] = useState<1 | 2>(1);
   const [tokenInput, setTokenInput] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [simulatedToken, setSimulatedToken] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -52,7 +54,9 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       setCaptchaInput('');
     } catch {
       setCaptchaSvg('');
-      setError('No se pudo conectar con el servidor backend (verifica que esté encendido en el puerto 3000).');
+      setError(
+        'No se pudo conectar con el servidor backend (verifica que esté encendido en el puerto 3000).'
+      );
     }
   };
 
@@ -106,7 +110,6 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       const msg = err instanceof Error ? err.message : 'Error al iniciar sesión.';
       setError(msg);
 
-      // Si el backend respondió con bloqueo temporal, activamos la cuenta regresiva
       const match = msg.match(/(\d+)\s*segundos/i);
       if (match) {
         setLockSeconds(Number(match[1]));
@@ -122,6 +125,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
+    setSimulatedToken(null);
 
     if (!email.trim()) {
       setError('Ingresa tu correo electrónico registrado.');
@@ -132,7 +136,13 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       setLoading(true);
       const res = await api.forgotPassword(email.trim());
       setRecoveryStep(2);
-      setSuccessMsg(`Código generado: ${res.resetToken}`);
+
+      if (res.sentByEmail) {
+        setSuccessMsg(res.message);
+      } else {
+        setSimulatedToken(res.resetToken ?? null);
+        setSuccessMsg('Se simuló el envío del correo de recuperación.');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo generar el código.');
     } finally {
@@ -166,6 +176,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       setRecoveryStep(1);
       setTokenInput('');
       setNewPassword('');
+      setSimulatedToken(null);
       setLockSeconds(0);
       setMode('login');
     } catch (err) {
@@ -177,13 +188,12 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
   return (
     <div className="min-h-screen relative flex items-center justify-center p-4 md:p-8 select-none">
-      {/* Fondo abstracto ondulado azul */}
+      {/* Fondo abstracto azul */}
       <LuxuryBlueBackground />
 
-      {/* Tarjeta Split-Screen flotando sobre el fondo */}
-      <div className="relative z-10 bg-white/95 backdrop-blur-md w-full max-w-[1000px] rounded-3xl shadow-[0_30px_80px_rgba(0,0,0,0.45)] overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[590px] border border-white/25">
-        
-        {/* Lado Izquierdo: Minimalista Blanco */}
+      {/* Tarjeta Split-Screen */}
+      <div className="relative z-10 bg-white/95 backdrop-blur-md w-full max-w-[1000px] rounded-3xl shadow-[0_20px_60px_rgba(15,23,42,0.12)] overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[590px] border border-slate-200/90">
+        {/* Lado Izquierdo: Formulario */}
         <div className="md:col-span-6 p-8 md:p-12 flex flex-col justify-between bg-white">
           <div className="flex items-center gap-2.5">
             <BrandGeometricMark />
@@ -244,6 +254,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                       onClick={() => {
                         setMode('recover');
                         setRecoveryStep(1);
+                        setSimulatedToken(null);
                         setError('');
                         setSuccessMsg('');
                       }}
@@ -262,8 +273,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                   />
                 </div>
 
-                {/* CAPTCHA */}
-                {/* CAPTCHA */}
+                {/* CAPTCHA SVG */}
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
@@ -357,7 +367,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="admin@libreria.com"
+                        placeholder="tu_correo@gmail.com"
                         className="w-full border-b border-slate-300 pb-2 text-xs text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
@@ -366,39 +376,75 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                       disabled={loading}
                       className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs transition disabled:opacity-60"
                     >
-                      {loading ? 'Generando código...' : 'Enviar Código'}
+                      {loading ? 'Enviando código...' : 'Enviar Código'}
                     </button>
                   </form>
                 ) : (
-                  <form onSubmit={handleRecoverStep2} className="space-y-4">
-                    <input
-                      type="text"
-                      value={tokenInput}
-                      onChange={(e) => setTokenInput(e.target.value)}
-                      placeholder="Código de 6 dígitos"
-                      className="w-full border-b border-slate-300 pb-2 text-xs font-mono text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
-                    />
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Nueva contraseña"
-                      className="w-full border-b border-slate-300 pb-2 text-xs text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs transition disabled:opacity-60"
-                    >
-                      {loading ? 'Actualizando...' : 'Actualizar Contraseña'}
-                    </button>
-                  </form>
+                  <div className="space-y-4">
+                    {simulatedToken && (
+                      <div className="rounded-xl border border-blue-200 bg-slate-50 overflow-hidden text-left shadow-xs">
+                        <div className="bg-[#0F172A] px-3 py-1.5 flex items-center justify-between text-[10px] text-white font-bold">
+                          <span className="flex items-center gap-1.5">
+                            <Mail className="w-3 h-3 text-[#38BDF8]" />
+                            Vista Previa de Correo
+                          </span>
+                          <span className="text-[#38BDF8]">Simulación</span>
+                        </div>
+                        <div className="p-3 space-y-1 text-[11px] text-slate-600">
+                          <p>
+                            <strong className="text-[#0F172A]">Para:</strong> {email}
+                          </p>
+                          <p>
+                            <strong className="text-[#0F172A]">Asunto:</strong> Código de recuperación
+                          </p>
+                          <div className="mt-2 bg-white border border-dashed border-[#2563EB] rounded-lg py-2 px-3 flex items-center justify-between">
+                            <span className="font-mono text-base font-black tracking-[0.25em] text-[#0F172A]">
+                              {simulatedToken}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setTokenInput(simulatedToken)}
+                              className="text-[10px] font-bold bg-[#EFF6FF] hover:bg-[#2563EB] text-[#2563EB] hover:text-white px-2.5 py-1 rounded-md transition"
+                            >
+                              Autocompletar
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <form onSubmit={handleRecoverStep2} className="space-y-4">
+                      <input
+                        type="text"
+                        value={tokenInput}
+                        onChange={(e) => setTokenInput(e.target.value)}
+                        placeholder="Código de 6 dígitos"
+                        className="w-full border-b border-slate-300 pb-2 text-xs font-mono text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+                      />
+                      <input
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Nueva contraseña (mín. 6 caracteres)"
+                        className="w-full border-b border-slate-300 pb-2 text-xs text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs transition disabled:opacity-60"
+                      >
+                        {loading ? 'Actualizando...' : 'Actualizar Contraseña'}
+                      </button>
+                    </form>
+                  </div>
                 )}
 
                 <button
                   type="button"
                   onClick={() => {
                     setMode('login');
+                    setRecoveryStep(1);
+                    setSimulatedToken(null);
                     setError('');
                     setSuccessMsg('');
                   }}
@@ -436,7 +482,9 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                 <div className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg">
                   <div className="flex items-center gap-2">
                     <Package className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span className="text-[11px] font-bold text-[#0F172A]">Material Escolar y Oficina</span>
+                    <span className="text-[11px] font-bold text-[#0F172A]">
+                      Material Escolar y Oficina
+                    </span>
                   </div>
                   <span className="text-[10px] font-bold text-[#2563EB] bg-[#EFF6FF] px-2 py-0.5 rounded">
                     Activo
@@ -445,7 +493,9 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                 <div className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-3.5 h-3.5 text-[#0F172A]" />
-                    <span className="text-[11px] font-bold text-[#0F172A]">Control de Caja y Reportes</span>
+                    <span className="text-[11px] font-bold text-[#0F172A]">
+                      Control de Caja y Reportes
+                    </span>
                   </div>
                   <span className="text-[10px] font-bold text-[#2563EB]">100%</span>
                 </div>

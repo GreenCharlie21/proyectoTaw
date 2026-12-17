@@ -2,17 +2,19 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import * as svgCaptcha from 'svg-captcha';
 import { randomBytes } from 'crypto';
 import { UsersService } from '../users/users.service';
 import { LogsService } from '../logs/logs.service';
 import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/recover.dto';
-import * as svgCaptcha from 'svg-captcha';
 
 interface CaptchaEntry {
   code: string;
@@ -21,12 +23,14 @@ interface CaptchaEntry {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly captchas = new Map<string, CaptchaEntry>();
 
   constructor(
     private readonly usersService: UsersService,
     private readonly logsService: LogsService,
     private readonly jwtService: JwtService,
+    private readonly config: ConfigService,
   ) {}
 
   // Genera un CAPTCHA real en imagen SVG distorsionada válido por 5 minutos
@@ -48,7 +52,6 @@ export class AuthService {
       expiresAt: Date.now() + 5 * 60 * 1000,
     });
 
-    // Solo se envía el ID y la imagen SVG (nunca el texto en plano)
     return {
       captchaId,
       captchaSvg: captcha.data,
@@ -160,6 +163,62 @@ export class AuthService {
     return { message: 'Sesión cerrada y registrada en logs.' };
   }
 
+  private async sendRecoveryEmail(
+    toEmail: string,
+    userName: string,
+    token: string,
+  ): Promise<boolean> {
+    const webhookUrl = this.config.get<string>('MAIL_WEBHOOK_URL')?.trim();
+    const webhookSecret =
+      this.config.get<string>('MAIL_WEBHOOK_SECRET')?.trim() || 'libreria_lider_mail_2026';
+
+    // Si no está configurado o es cuenta ficticia de prueba, usa simulación visual
+    if (!webhookUrl || toEmail.toLowerCase().endsWith('@libreria.com')) {
+      return false;
+    }
+
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+        <div style="background-color: #0F172A; padding: 20px; text-align: center;">
+          <h2 style="color: #ffffff; margin: 0; font-size: 18px;">Librería <span style="color: #38BDF8;">Lider</span></h2>
+        </div>
+        <div style="padding: 24px; color: #334155;">
+          <p style="margin-top: 0;">Hola <strong>${userName}</strong>,</p>
+          <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta. Ingresa el siguiente código de verificación en el sistema:</p>
+          <div style="background-color: #EFF6FF; border: 1px dashed #2563EB; border-radius: 10px; padding: 16px; text-align: center; margin: 20px 0;">
+            <span style="font-family: monospace; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #0F172A;">${token}</span>
+          </div>
+          <p style="font-size: 12px; color: #64748b;">Este código expira en <strong>15 minutos</strong> y es de un solo uso. Si no solicitaste este cambio, ignora este mensaje.</p>
+        </div>
+      </div>
+    `;
+
+    try {
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          secret: webhookSecret,
+          to: toEmail,
+          subject: 'Código de recuperación de contraseña — Librería Lider',
+          html: htmlContent,
+        }),
+        redirect: 'follow',
+      });
+
+      if (!response.ok) {
+        this.logger.warn(`Webhook de correo devolvió estado ${response.status}`);
+        return false;
+      }
+
+      const result = (await response.json().catch(() => null)) as { ok?: boolean } | null;
+      return Boolean(result?.ok);
+    } catch (err) {
+      this.logger.warn(`Error enviando correo por Google Apps Script: ${String(err)}`);
+      return false;
+    }
+  }
+
   async forgotPassword(email: string) {
     const user = await this.usersService.findByEmailWithSecrets(email);
     if (!user) {
@@ -171,9 +230,19 @@ export class AuthService {
     user.resetTokenExpires = new Date(Date.now() + 15 * 60 * 1000); // Válido 15 min
     await this.usersService.saveEntity(user);
 
+    const sentByEmail = await this.sendRecoveryEmail(user.email, user.nombre, token);
+
+    if (sentByEmail) {
+      return {
+        message: `Código enviado a ${user.email}. Revisa tu bandeja de entrada o spam (válido por 15 minutos).`,
+        sentByEmail: true,
+      };
+    }
+
     return {
-      message: 'Código de recuperación generado (válido por 15 minutos).',
-      resetToken: token, // Devuelto para pruebas locales; en producción se envía por correo
+      message: 'Correo enviado en modo simulación (válido por 15 minutos).',
+      sentByEmail: false,
+      resetToken: token,
     };
   }
 

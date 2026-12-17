@@ -70,10 +70,13 @@ export const api = {
     }>('/auth/profile'),
 
   forgotPassword: (email: string) =>
-    request<{ message: string; resetToken: string }>('/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
-    }),
+    request<{ message: string; sentByEmail?: boolean; resetToken?: string }>(
+      '/auth/forgot-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      },
+    ),
 
   resetPassword: (body: { email: string; token: string; newPassword: string }) =>
     request<{ message: string }>('/auth/reset-password', {
