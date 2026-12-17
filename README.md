@@ -1,6 +1,6 @@
 <div align="center">
 
-# Librería Lider
+# Librería Lider - Proyecto Desarrollo WEB Backend
 ### Sistema Integral de Gestión de Inventario, Ventas y Auditoría
 
 **Arquitectura Full-Stack** · React · NestJS · PostgreSQL · Docker · Kubernetes
