@@ -346,6 +346,7 @@ export default function App() {
                 setProducts={setProducts}
                 sales={sales}
                 setSales={setSales}
+                clients={clients}
               />
             )}
 
