@@ -1,4 +1,5 @@
-import { FileText, BarChart3, History } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FileText, BarChart3, History, Eye, Download, X, ExternalLink } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -23,8 +24,17 @@ interface ReportsPageProps {
 
 export default function ReportsPage({ user, products, sales }: ReportsPageProps) {
   const activeProducts = products.filter((p) => p.deletedAt === null);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
 
-  const handleExportPDF = () => {
+  useEffect(() => {
+    return () => {
+      if (pdfPreviewUrl) {
+        URL.revokeObjectURL(pdfPreviewUrl);
+      }
+    };
+  }, [pdfPreviewUrl]);
+
+  const buildPDFDoc = () => {
     const doc = new jsPDF();
 
     doc.setFontSize(16);
@@ -45,8 +55,8 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
         s.ticketId,
         s.productoNombre,
         Number(s.cantidad),
-        `${s.precioUnitario.toFixed(2)} Bs`,
-        `${s.total.toFixed(2)} Bs`,
+        `${Number(s.precioUnitario).toFixed(2)} Bs`,
+        `${Number(s.total).toFixed(2)} Bs`,
         s.metodoPago,
         s.vendedor,
         s.fecha,
@@ -54,13 +64,13 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
       headStyles: { fillColor: [37, 99, 235] },
     });
 
-    const totalRecaudado = sales.reduce((acc, s) => acc + s.total, 0);
+    const totalRecaudado = sales.reduce((acc, s) => acc + Number(s.total), 0);
     const totalEfectivo = sales
       .filter((s) => s.metodoPago === 'Efectivo')
-      .reduce((acc, s) => acc + s.total, 0);
+      .reduce((acc, s) => acc + Number(s.total), 0);
     const totalQR = sales
       .filter((s) => s.metodoPago === 'QR')
-      .reduce((acc, s) => acc + s.total, 0);
+      .reduce((acc, s) => acc + Number(s.total), 0);
 
     const finalY =
       (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY || 50;
@@ -79,18 +89,40 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
         p.codigo,
         p.nombre,
         p.categoria,
-        `${p.precio.toFixed(2)} Bs`,
+        `${Number(p.precio).toFixed(2)} Bs`,
         `${p.stock} uds.`,
       ]),
       headStyles: { fillColor: [15, 23, 42] },
     });
 
+    return doc;
+  };
+
+  const handlePreviewPDF = () => {
+    const doc = buildPDFDoc();
+    const blob = doc.output('blob');
+    if (pdfPreviewUrl) {
+      URL.revokeObjectURL(pdfPreviewUrl);
+    }
+    const url = URL.createObjectURL(blob);
+    setPdfPreviewUrl(url);
+  };
+
+  const handleClosePreview = () => {
+    if (pdfPreviewUrl) {
+      URL.revokeObjectURL(pdfPreviewUrl);
+    }
+    setPdfPreviewUrl(null);
+  };
+
+  const handleDownloadPDF = () => {
+    const doc = buildPDFDoc();
     doc.save('Reporte_Libreria_Lider.pdf');
   };
 
   const chartLabels = activeProducts.map((p) => p.nombre);
   const salesByProduct = activeProducts.map((p) =>
-    sales.filter((s) => s.productoId === p.id).reduce((sum, s) => sum + s.total, 0)
+    sales.filter((s) => s.productoId === p.id).reduce((sum, s) => sum + Number(s.total), 0)
   );
   const stockByProduct = activeProducts.map((p) => p.stock);
 
@@ -125,17 +157,17 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
     },
   };
 
-  const totalIngresos = sales.reduce((acc, s) => acc + s.total, 0);
+  const totalIngresos = sales.reduce((acc, s) => acc + Number(s.total), 0);
   const totalUnidadesVendidas = sales.reduce((acc, s) => acc + Number(s.cantidad), 0);
 
   return (
     <div className="space-y-4">
-      {/* Cabecera Compacta + Métricas + Botón PDF */}
+      {/* Cabecera Compacta + Métricas + Botón Vista Previa PDF */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-xs">
         <div>
           <h2 className="text-xl font-extrabold text-[#0F172A]">Reportes</h2>
           <p className="text-xs text-slate-500">
-            Consulta el gráfico estadístico, revisa el historial general de ventas y descarga el reporte en PDF.
+            Consulta el gráfico estadístico, revisa el historial general de ventas y previsualiza o descarga el reporte en PDF.
           </p>
         </div>
 
@@ -157,11 +189,11 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
 
           <button
             type="button"
-            onClick={handleExportPDF}
+            onClick={handlePreviewPDF}
             className="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#2563EB] text-white px-4 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition shadow-md"
           >
-            <FileText className="w-4 h-4" />
-            Descargar PDF
+            <Eye className="w-4 h-4" />
+            Vista Previa PDF
           </button>
         </div>
       </div>
@@ -209,8 +241,8 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
                     <td className="p-2 font-mono font-bold text-[#2563EB]">{s.ticketId}</td>
                     <td className="p-2 font-semibold text-[#0F172A]">{s.productoNombre}</td>
                     <td className="p-2 text-slate-600">{s.cantidad} uds.</td>
-                    <td className="p-2 text-slate-600">{s.precioUnitario.toFixed(2)} Bs</td>
-                    <td className="p-2 font-bold text-[#0F172A]">{s.total.toFixed(2)} Bs</td>
+                    <td className="p-2 text-slate-600">{Number(s.precioUnitario).toFixed(2)} Bs</td>
+                    <td className="p-2 font-bold text-[#0F172A]">{Number(s.total).toFixed(2)} Bs</td>
                     <td className="p-2">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -231,6 +263,68 @@ export default function ReportsPage({ user, products, sales }: ReportsPageProps)
           </div>
         </div>
       </div>
+
+      {/* Modal de Vista Previa del PDF */}
+      {pdfPreviewUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+          onClick={handleClosePreview}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Cabecera del Modal */}
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#2563EB]" />
+                <h3 className="text-sm font-extrabold text-[#0F172A]">
+                  Vista Previa — Reporte_Libreria_Lider.pdf
+                </h3>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <a
+                  href={pdfPreviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Abrir
+                </a>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadPDF}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold uppercase tracking-wider transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Descargar PDF
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleClosePreview}
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 transition"
+                  title="Cerrar vista previa"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Visor PDF embebido */}
+            <div className="flex-1 bg-slate-100">
+              <iframe
+                src={pdfPreviewUrl}
+                title="Vista previa del reporte PDF"
+                className="w-full h-full border-0"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
