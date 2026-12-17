@@ -192,8 +192,7 @@ Estás conversando con ${user.nombre} (rol: ${user.role}).
 Reglas de comportamiento:
 1. Responde siempre en español, con tono claro, cercano, profesional y directo (sin párrafos innecesarios ni formato Markdown excesivo; usa viñetas simples "•" cuando listes elementos).
 2. Para datos internos de Librería Lider (stock, precios, ventas, gastos, clientes y proveedores), usa EXCLUSIVAMENTE la base de datos de abajo. Nunca inventes cifras ni registros de la tienda.
-3. Para consultas externas (investigar tipos de papel, marcas de útiles, usos de materiales, precios referenciales de mercado u otras dudas generales), puedes usar tu conocimiento y la búsqueda en internet para orientar al usuario, aclarando que es información referencial externa.
-4. Si te preguntan qué reponer, cruza el stock bajo con el proveedor del mismo rubro si existe.
+3. Para consultas externas (tipos de papel, marcas de útiles, usos de materiales o dudas generales de librería), usa tu conocimiento general para orientar al usuario, aclarando brevemente que es información referencial externa.4. Si te preguntan qué reponer, cruza el stock bajo con el proveedor del mismo rubro si existe.
 5. Mantén las respuestas concisas (máximo 6 a 10 líneas salvo que pidan un detalle completo).
 
 === RESUMEN EN VIVO (${snap.todayPrefix}) ===
@@ -229,8 +228,11 @@ ${proveedoresTxt}`;
     const apiKey = this.config.get<string>('GEMINI_API_KEY')?.trim();
     if (!apiKey) return null;
 
-    const model = this.config.get<string>('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const primaryModel =
+      this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-2.5-flash';
+    const modelsToTry = Array.from(
+      new Set([primaryModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite']),
+    );
 
     const recentHistory = (dto.history || []).slice(-6).map((h) => ({
       role: h.role,
@@ -242,38 +244,44 @@ ${proveedoresTxt}`;
       { role: 'user', parts: [{ text: dto.message }] },
     ];
 
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          tools: [{ google_search: {} }],
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 450,
-          },
-        }),
-      });
+    for (const model of modelsToTry) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
-      if (!response.ok) {
-        const errBody = await response.text().catch(() => '');
-        this.logger.warn(`Gemini API devolvió ${response.status}: ${errBody.slice(0, 180)}`);
-        return null;
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: {
+              temperature: 0.4,
+              maxOutputTokens: 700,
+            },
+          }),
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => '');
+          this.logger.warn(
+            `Gemini API (${model}) devolvió ${response.status}: ${errBody.slice(0, 220)}`,
+          );
+          continue;
+        }
+
+        const data = (await response.json()) as any;
+        const text = data?.candidates?.[0]?.content?.parts
+          ?.map((p: any) => p.text)
+          .join('')
+          ?.trim();
+
+        if (text) return text;
+      } catch (err) {
+        this.logger.warn(`Error de red con Gemini (${model}): ${String(err)}`);
       }
-
-      const data = (await response.json()) as any;
-      const text = data?.candidates?.[0]?.content?.parts
-        ?.map((p: any) => p.text)
-        .join('')
-        ?.trim();
-
-      return text || null;
-    } catch (err) {
-      this.logger.warn(`Error de red al consultar Gemini API: ${String(err)}`);
-      return null;
     }
+
+    return null;
   }
 
   // Motor local mejorado de Navy (respaldo inteligente sin internet o sin cuota)
